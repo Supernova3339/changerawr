@@ -1,3 +1,4 @@
+import "reflect-metadata"
 import { NextResponse } from 'next/server';
 import { generateAuthenticationOptionsForUser } from '@/lib/auth/webauthn';
 import { db } from '@/lib/db';
