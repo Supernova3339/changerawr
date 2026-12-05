@@ -6,6 +6,7 @@ import {
 } from '@/lib/services/auth/password-reset';
 import { checkPasswordBreach, passwordBreachErrorPayload } from '@/lib/services/auth/password-breach';
 import { checkRateLimit } from '@/lib/utils/rate-limit';
+import { getPasswordPolicy, validatePassword } from '@/lib/auth/password-policy';
 
 // Validation schema for password reset
 const resetPasswordSchema = z.object({
@@ -132,6 +133,12 @@ export async function POST(
         const body = await request.json();
 
         const { password } = resetPasswordSchema.parse(body);
+
+        const policy = await getPasswordPolicy();
+        const policyResult = validatePassword(password, policy);
+        if (!policyResult.valid) {
+            return NextResponse.json({ error: 'Validation failed', details: policyResult.errors }, { status: 400 });
+        }
 
         // Reject known-compromised passwords
         const breach = await checkPasswordBreach(password);

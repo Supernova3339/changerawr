@@ -1,7 +1,7 @@
 'use client'
 
 import React, {useEffect, useState} from 'react'
-import {useRouter} from 'next/navigation'
+import {usePathname, useRouter} from 'next/navigation'
 import {useAuth} from '@/context/auth'
 import {SidebarOverrideContext} from '@/context/sidebar-override'
 import {
@@ -187,6 +187,7 @@ export default function DashboardLayout({
     children: React.ReactNode
 }) {
     const router = useRouter()
+    const pathname = usePathname()
     const {user, isLoading, logout} = useAuth()
     const [sidebarExpanded, setSidebarExpanded] = useState(true)
     const [sidebarVisible, setSidebarVisible] = useState(true)
@@ -232,6 +233,15 @@ export default function DashboardLayout({
             router.push('/login')
         }
     }, [user, isLoading, router])
+
+    // Admin-enforced MFA: if the policy requires it for this user's role and
+    // they haven't enrolled TOTP yet, block everything behind a mandatory
+    // enrollment page until they do.
+    useEffect(() => {
+        if (!isLoading && user && user.mfaRequired && !user.mfaSatisfied && pathname !== '/dashboard/mfa-setup') {
+            router.push('/dashboard/mfa-setup')
+        }
+    }, [user, isLoading, pathname, router])
 
     // Store sidebar state in localStorage
     useEffect(() => {

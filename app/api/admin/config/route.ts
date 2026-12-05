@@ -38,6 +38,12 @@ function buildConfigSchema(sponsored: boolean) {
         })).nullable().optional(),
         panelIpWhitelistEnabled: z.boolean().default(false),
         panelIpWhitelist: z.array(z.string()).default([]),
+        requireMfa: z.enum(['OFF', 'ADMINS_ONLY', 'ALL']).default('OFF'),
+        passwordMinLength: z.number().min(8).max(128),
+        passwordRequireUppercase: z.boolean(),
+        passwordRequireLowercase: z.boolean(),
+        passwordRequireNumber: z.boolean(),
+        passwordRequireSymbol: z.boolean(),
     })
 }
 
@@ -100,6 +106,12 @@ export async function GET() {
                 allowUserTimezone: true,
                 customDateTemplates: null,
                 nginxAgentConfigured: !!(process.env.INTERNAL_API_SECRET && process.env.NGINX_AGENT_URL),
+                requireMfa: 'OFF',
+                passwordMinLength: 8,
+                passwordRequireUppercase: false,
+                passwordRequireLowercase: false,
+                passwordRequireNumber: false,
+                passwordRequireSymbol: false,
             })
         }
 
@@ -124,6 +136,12 @@ export async function GET() {
             panelIpWhitelistEnabled: config.panelIpWhitelistEnabled,
             panelIpWhitelist: config.panelIpWhitelist,
             nginxAgentConfigured: !!(process.env.INTERNAL_API_SECRET && process.env.NGINX_AGENT_URL),
+            requireMfa: config.requireMfa,
+            passwordMinLength: config.passwordMinLength,
+            passwordRequireUppercase: config.passwordRequireUppercase,
+            passwordRequireLowercase: config.passwordRequireLowercase,
+            passwordRequireNumber: config.passwordRequireNumber,
+            passwordRequireSymbol: config.passwordRequireSymbol,
         }
 
         return NextResponse.json(mappedConfig)
@@ -263,6 +281,23 @@ export async function PATCH(request: NextRequest) {
                     to: validatedData.panelIpWhitelist
                 }
             }
+
+            if (validatedData.requireMfa !== existingConfig.requireMfa) {
+                changes.requireMfa = {
+                    from: existingConfig.requireMfa,
+                    to: validatedData.requireMfa
+                }
+            }
+
+            const passwordPolicyFields = [
+                'passwordMinLength', 'passwordRequireUppercase', 'passwordRequireLowercase',
+                'passwordRequireNumber', 'passwordRequireSymbol'
+            ] as const
+            for (const field of passwordPolicyFields) {
+                if (validatedData[field] !== existingConfig[field]) {
+                    changes[field] = {from: existingConfig[field], to: validatedData[field]}
+                }
+            }
         }
 
         // Handle telemetry configuration changes BEFORE updating the database
@@ -376,6 +411,12 @@ export async function PATCH(request: NextRequest) {
             customDateTemplates: validatedData.customDateTemplates ?? undefined,
             panelIpWhitelistEnabled: validatedData.panelIpWhitelistEnabled,
             panelIpWhitelist: validatedData.panelIpWhitelist,
+            requireMfa: validatedData.requireMfa,
+            passwordMinLength: validatedData.passwordMinLength,
+            passwordRequireUppercase: validatedData.passwordRequireUppercase,
+            passwordRequireLowercase: validatedData.passwordRequireLowercase,
+            passwordRequireNumber: validatedData.passwordRequireNumber,
+            passwordRequireSymbol: validatedData.passwordRequireSymbol,
         }
 
         // Update the system config in database
@@ -440,6 +481,12 @@ export async function PATCH(request: NextRequest) {
             customDateTemplates: config.customDateTemplates as { format: string; label: string }[] | null,
             panelIpWhitelistEnabled: config.panelIpWhitelistEnabled,
             panelIpWhitelist: config.panelIpWhitelist,
+            requireMfa: config.requireMfa,
+            passwordMinLength: config.passwordMinLength,
+            passwordRequireUppercase: config.passwordRequireUppercase,
+            passwordRequireLowercase: config.passwordRequireLowercase,
+            passwordRequireNumber: config.passwordRequireNumber,
+            passwordRequireSymbol: config.passwordRequireSymbol,
         }
 
         // Notify nginx-agent if the IP whitelist changed (fire-and-forget — never fail the request)

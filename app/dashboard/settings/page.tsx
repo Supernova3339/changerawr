@@ -15,7 +15,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {useToast} from '@/hooks/use-toast';
-import {Loader2, Moon, Sun, Save, Bell, Lock, Globe} from 'lucide-react';
+import {Loader2, Moon, Sun, Save, Bell, Lock, Globe, Check} from 'lucide-react';
 import {motion, AnimatePresence} from 'framer-motion';
 import {useMediaQuery} from '@/hooks/use-media-query';
 import {Switch} from '@/components/ui/switch';
@@ -28,7 +28,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {PasskeysSection} from "@/components/settings/passkeys-section";
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {AuthMethodsSection} from "@/components/settings/auth-methods-section";
 import ConnectedSsoProviders from '@/components/settings/connected-sso-section';
 import {SpellcheckerSettingsLink} from '@/components/settings/spellchecker-settings-link';
 import {SearchableSelect} from '@/components/ui/searchable-select';
@@ -304,42 +305,31 @@ export default function SettingsPage() {
                     e.preventDefault();
                     handleSave();
                 }}
-                className="container max-w-2xl px-4 md:px-6 space-y-4 md:space-y-6 pb-20 md:pb-8"
+                className="container max-w-6xl px-4 md:px-6 space-y-4 md:space-y-6 pb-20 md:pb-8"
             >
-                {/* Desktop header */}
+                {/* Header */}
                 <div
-                    className="hidden md:flex sticky top-0 z-10 bg-background pt-4 pb-2 mb-4 flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="flex items-center">
-                        <div>
-                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Settings</h1>
-                            <p className="text-sm text-muted-foreground mt-1">
-                                Manage your account settings and preferences.
-                            </p>
-                        </div>
+                    className="sticky top-0 z-10 bg-background pt-4 pb-2 mb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+                        <p className="text-sm text-muted-foreground mt-1">
+                            Manage your account and security
+                        </p>
                     </div>
 
                     <AnimatePresence>
                         {hasChanges && (
                             <motion.div
-                                initial={{opacity: 0, y: 20}}
+                                initial={{opacity: 0, y: 10}}
                                 animate={{opacity: 1, y: 0}}
-                                exit={{opacity: 0, y: 20}}
-                                transition={{duration: 0.2}}
-                                className="flex gap-2 w-full sm:w-auto"
+                                exit={{opacity: 0, y: 10}}
+                                transition={{duration: 0.15}}
+                                className="hidden sm:flex gap-2"
                             >
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={handleCancel}
-                                    className="flex-1 sm:flex-initial"
-                                >
+                                <Button type="button" variant="outline" onClick={handleCancel}>
                                     Cancel
                                 </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={isLoading}
-                                    className="flex-1 sm:flex-initial sm:min-w-[100px]"
-                                >
+                                <Button type="submit" disabled={isLoading} className="min-w-[110px]">
                                     {isLoading ? (
                                         <Loader2 className="h-4 w-4 animate-spin"/>
                                     ) : (
@@ -354,178 +344,153 @@ export default function SettingsPage() {
                     </AnimatePresence>
                 </div>
 
-                {/* Theme selection card */}
-                <Card className="border shadow-sm">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-lg md:text-xl">Appearance</CardTitle>
-                        <CardDescription className="text-sm">
-                            Choose your preferred theme. Your selection is automatically saved.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="grid grid-cols-2 gap-3">
-                            <ThemeButton
-                                isActive={theme === 'light'}
-                                onClick={() => handleThemeToggle('light')}
-                                icon={<Sun className="h-4 w-4 md:h-5 md:w-5"/>}
-                                name="Light"
-                                disabled={themeLoading}
-                            />
-                            <ThemeButton
-                                isActive={theme === 'dark'}
-                                onClick={() => handleThemeToggle('dark')}
-                                icon={<Moon className="h-4 w-4 md:h-5 md:w-5"/>}
-                                name="Dark"
-                                disabled={themeLoading}
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
+                <Tabs defaultValue="account">
+                    <TabsList>
+                        <TabsTrigger value="account">Account</TabsTrigger>
+                        <TabsTrigger value="security">Security</TabsTrigger>
+                    </TabsList>
 
-                {/* Timezone card */}
-                {timezoneConfig.allowUserTimezone && (
-                    <Card className="border shadow-sm">
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-lg md:text-xl flex items-center gap-2">
-                                <Globe className="h-5 w-5 text-muted-foreground" />
-                                Timezone
-                            </CardTitle>
-                            <CardDescription className="text-sm">
-                                Set your preferred timezone. Leave as system default to use the global setting ({timezoneConfig.timezone}).
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <SearchableSelect
-                                value={formState.timezone ?? '__system__'}
-                                onValueChange={(value) =>
-                                    setFormState(prev => ({
-                                        ...prev,
-                                        timezone: value === '__system__' ? null : value,
-                                    }))
-                                }
-                                placeholder="Select timezone"
-                                searchPlaceholder="Search timezones..."
-                                items={[
-                                    {
-                                        value: '__system__',
-                                        label: `System Default (${timezoneConfig.timezone})`,
-                                        searchValue: 'system default',
-                                    },
-                                ]}
-                                groups={Object.entries(getTimezonesByRegion()).map(([region, tzs]) => ({
-                                    heading: region,
-                                    items: tzs.map(tz => ({
-                                        value: tz.value,
-                                        label: `${tz.label} (${tz.value})`,
-                                        searchValue: `${tz.label} ${tz.value} ${region}`,
-                                    })),
-                                }))}
-                            />
-                        </CardContent>
-                    </Card>
-                )}
-
-                {/* Notification settings card */}
-                <Card className="border shadow-sm">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-lg md:text-xl">Notifications</CardTitle>
-                        <CardDescription className="text-sm">
-                            Manage your notification preferences.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex items-start justify-between space-x-3">
-                            <div className="flex items-start space-x-3 flex-1">
-                                <Bell className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0"/>
-                                <div className="min-w-0 flex-1">
-                                    <p className="font-medium text-sm md:text-base">Email Notifications</p>
-                                    <p className="text-xs md:text-sm text-muted-foreground mt-1">
-                                        Receive email notifications for important events like request approvals.
-                                    </p>
+                    <TabsContent value="account" className="space-y-4 md:space-y-6 mt-4">
+                        <div className="grid lg:grid-cols-2 gap-4 md:gap-6 items-start">
+                        {/* Profile card */}
+                        <Card className="border shadow-sm">
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-lg">Profile</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="grid sm:grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="name" className="text-sm font-medium">Display Name</Label>
+                                        <Input
+                                            id="name"
+                                            value={formState.name}
+                                            onChange={handleNameChange}
+                                            placeholder="Enter your display name"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="email" className="text-sm font-medium">Email</Label>
+                                        <Input id="email" value={user?.email} disabled className="bg-muted cursor-not-allowed"/>
+                                    </div>
                                 </div>
-                            </div>
-                            <Switch
-                                checked={formState.enableNotifications}
-                                onCheckedChange={handleNotificationToggle}
-                                className="flex-shrink-0"
-                            />
-                        </div>
-                    </CardContent>
-                </Card>
+                            </CardContent>
+                        </Card>
 
-                {/* Profile card */}
-                <Card className="border shadow-sm">
-                    <CardHeader className="pb-3">
-                        <CardTitle className="text-lg md:text-xl">Profile</CardTitle>
-                        <CardDescription className="text-sm">
-                            Update your profile information.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4 md:space-y-5">
-                        <div className="space-y-2">
-                            <Label htmlFor="name" className="text-sm font-medium">Display Name</Label>
-                            <Input
-                                id="name"
-                                value={formState.name}
-                                onChange={handleNameChange}
-                                placeholder="Enter your display name"
-                                className="h-10 md:h-11"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="email" className="text-sm font-medium">Email</Label>
-                            <Input
-                                id="email"
-                                value={user?.email}
-                                disabled
-                                className="h-10 md:h-11 bg-muted cursor-not-allowed"
-                            />
-                            <p className="text-xs text-muted-foreground mt-1">
-                                Your email address cannot be changed.
-                            </p>
-                        </div>
-
-                        <Separator className="my-4"/>
-
-                        {/* Password Reset Section */}
-                        <div className="pt-2">
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                                <div className="space-y-1 flex-1">
-                                    <h3 className="text-sm font-medium flex items-center">
-                                        <Lock className="h-4 w-4 mr-1"/>
-                                        Password
-                                    </h3>
-                                    <p className="text-xs text-muted-foreground">
-                                        Reset your account password via email.
-                                    </p>
+                        {/* Preferences card: appearance, timezone, notifications */}
+                        <Card className="border shadow-sm">
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-lg">Preferences</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-5">
+                                <div className="space-y-2">
+                                    <Label className="text-sm font-medium">Theme</Label>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <ThemeButton
+                                            isActive={theme === 'light'}
+                                            onClick={() => handleThemeToggle('light')}
+                                            icon={<Sun className="h-4 w-4"/>}
+                                            name="Light"
+                                            disabled={themeLoading}
+                                        />
+                                        <ThemeButton
+                                            isActive={theme === 'dark'}
+                                            onClick={() => handleThemeToggle('dark')}
+                                            icon={<Moon className="h-4 w-4"/>}
+                                            name="Dark"
+                                            disabled={themeLoading}
+                                        />
+                                    </div>
                                 </div>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setIsResetDialogOpen(true)}
-                                    className="w-full sm:w-auto"
-                                >
-                                    Reset Password
-                                </Button>
-                            </div>
+
+                                {timezoneConfig.allowUserTimezone && (
+                                    <div className="space-y-2">
+                                        <Label className="text-sm font-medium flex items-center gap-1.5">
+                                            <Globe className="h-4 w-4 text-muted-foreground"/>
+                                            Timezone
+                                        </Label>
+                                        <SearchableSelect
+                                            value={formState.timezone ?? '__system__'}
+                                            onValueChange={(value) =>
+                                                setFormState(prev => ({
+                                                    ...prev,
+                                                    timezone: value === '__system__' ? null : value,
+                                                }))
+                                            }
+                                            placeholder="Select timezone"
+                                            searchPlaceholder="Search timezones..."
+                                            items={[
+                                                {
+                                                    value: '__system__',
+                                                    label: `System Default (${timezoneConfig.timezone})`,
+                                                    searchValue: 'system default',
+                                                },
+                                            ]}
+                                            groups={Object.entries(getTimezonesByRegion()).map(([region, tzs]) => ({
+                                                heading: region,
+                                                items: tzs.map(tz => ({
+                                                    value: tz.value,
+                                                    label: `${tz.label} (${tz.value})`,
+                                                    searchValue: `${tz.label} ${tz.value} ${region}`,
+                                                })),
+                                            }))}
+                                        />
+                                    </div>
+                                )}
+
+                                <Separator/>
+
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <Bell className="h-4 w-4 text-muted-foreground"/>
+                                        <div>
+                                            <p className="text-sm font-medium">Email notifications</p>
+                                            <p className="text-xs text-muted-foreground">Request approvals and other account events</p>
+                                        </div>
+                                    </div>
+                                    <Switch
+                                        checked={formState.enableNotifications}
+                                        onCheckedChange={handleNotificationToggle}
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
                         </div>
-                    </CardContent>
-                </Card>
 
-                {/* Connected SSO Providers Section */}
-                <ConnectedSsoProviders
-                    connections={ssoData.connections}
-                    allProviders={ssoData.allProviders}
-                    samlConnections={ssoData.samlConnections}
-                    allSAMLProviders={ssoData.allSAMLProviders}
-                    isLoading={isSsoLoading}
-                />
+                        <ConnectedSsoProviders
+                            connections={ssoData.connections}
+                            allProviders={ssoData.allProviders}
+                            samlConnections={ssoData.samlConnections}
+                            allSAMLProviders={ssoData.allSAMLProviders}
+                            isLoading={isSsoLoading}
+                        />
 
-                {/* Passkeys Section */}
-                <PasskeysSection/>
+                        <SpellcheckerSettingsLink/>
+                    </TabsContent>
 
-                {/* Spellchecker Settings */}
-                <SpellcheckerSettingsLink />
+                    <TabsContent value="security" className="space-y-4 md:space-y-6 mt-4">
+                        {/* Password card */}
+                        <Card className="border shadow-sm">
+                            <CardHeader className="pb-3">
+                                <CardTitle className="text-lg flex items-center gap-2">
+                                    <Lock className="h-4 w-4 text-muted-foreground"/>
+                                    Password
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="flex items-center justify-between gap-3">
+                                    <p className="text-sm text-muted-foreground">
+                                        Send yourself a password reset link by email
+                                    </p>
+                                    <Button variant="outline" size="sm" onClick={() => setIsResetDialogOpen(true)}>
+                                        Reset Password
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <AuthMethodsSection/>
+                    </TabsContent>
+                </Tabs>
 
                 {/* Password Reset Dialog */}
                 <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
@@ -618,26 +583,15 @@ function ThemeButton({
         <Button
             type="button"
             variant={isActive ? "default" : "outline"}
-            className="w-full relative h-14 justify-start px-5"
+            className="w-full justify-between h-11 px-4"
             onClick={onClick}
             disabled={disabled}
         >
-            <div className="flex items-center">
-                <div className="mr-3">
-                    {icon}
-                </div>
-                <span className="font-medium">{name}</span>
-            </div>
-
-            {isActive && (
-                <motion.span
-                    initial={{opacity: 0, scale: 0.8}}
-                    animate={{opacity: 1, scale: 1}}
-                    className="absolute right-3 text-xs bg-primary-foreground text-primary px-2 py-1 rounded-full"
-                >
-                    Active
-                </motion.span>
-            )}
+            <span className="flex items-center gap-2 font-medium">
+                {icon}
+                {name}
+            </span>
+            {isActive && <Check className="h-4 w-4"/>}
         </Button>
     );
 }

@@ -4,6 +4,7 @@ import { hashPassword } from '@/lib/auth/password'
 import { z } from 'zod'
 import { checkRateLimit } from '@/lib/utils/rate-limit'
 import { checkPasswordBreach, passwordBreachErrorPayload } from '@/lib/services/auth/password-breach'
+import { getPasswordPolicy, validatePassword } from '@/lib/auth/password-policy'
 
 const registerSchema = z.object({
     token: z.string(),
@@ -41,6 +42,12 @@ export async function POST(request: NextRequest) {
 
         const body = await request.json()
         const { token, name, password } = registerSchema.parse(body)
+
+        const policy = await getPasswordPolicy()
+        const policyResult = validatePassword(password, policy)
+        if (!policyResult.valid) {
+            return NextResponse.json({ error: 'Validation failed', details: policyResult.errors }, { status: 400 })
+        }
 
         // Reject known-compromised passwords when creating the account
         const breach = await checkPasswordBreach(password)

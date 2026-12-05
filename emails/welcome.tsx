@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {Section} from '@react-email/components';
+import {Section} from 'react-email';
 import {EmailLayout, EmailHeading, EmailSubheading, EmailText, accents} from './_components/EmailLayout';
 import {EmailButton} from './_components/EmailButton';
 

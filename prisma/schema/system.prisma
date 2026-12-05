@@ -77,6 +77,13 @@ model SystemConfig {
   // IP Whitelisting for panel access
   panelIpWhitelistEnabled       Boolean        @default(false)
   panelIpWhitelist              String[]
+  // MFA & password policy
+  requireMfa                    String         @default("OFF") // 'OFF' | 'ADMINS_ONLY' | 'ALL'
+  passwordMinLength             Int            @default(8)
+  passwordRequireUppercase      Boolean        @default(false)
+  passwordRequireLowercase      Boolean        @default(false)
+  passwordRequireNumber         Boolean        @default(false)
+  passwordRequireSymbol         Boolean        @default(false)
   // LanguageTool Spellchecker Configuration
   languageToolEnabled           Boolean        @default(false) // Enable/disable LanguageTool spellchecker
   languageToolApiUrl            String?        @default("https://api.languagetool.org/v2") // LanguageTool API endpoint

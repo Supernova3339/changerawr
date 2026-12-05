@@ -2,6 +2,7 @@ import {NextResponse} from 'next/server'
 import {cookies, headers} from 'next/headers'
 import {verifyAccessToken} from '@/lib/auth/tokens'
 import {db} from '@/lib/db'
+import {isMfaRequiredForRole, hasStrongAuth} from '@/lib/auth/mfa-policy'
 
 /**
  * @method GET
@@ -96,7 +97,8 @@ export async function GET() {
                 id: true,
                 email: true,
                 name: true,
-                role: true
+                role: true,
+                totpEnabledAt: true,
             }
         });
 
@@ -104,7 +106,18 @@ export async function GET() {
             return NextResponse.json({error: 'User not found'}, {status: 404});
         }
 
-        return NextResponse.json(user);
+        const mfaRequired = await isMfaRequiredForRole(user.role);
+        const mfaSatisfied = await hasStrongAuth(user.id, user.totpEnabledAt);
+
+        return NextResponse.json({
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+            totpEnabled: !!user.totpEnabledAt,
+            mfaRequired,
+            mfaSatisfied,
+        });
     } catch (error) {
         console.error('Authentication error:', error);
         return NextResponse.json({error: 'Authentication failed'}, {status: 500});

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {Button} from '@react-email/components';
+import {Button} from 'react-email';
 import {theme} from '../_lib/theme';
 
 interface EmailButtonProps {

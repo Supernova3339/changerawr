@@ -21,7 +21,6 @@ import {Label} from '@/components/ui/label'
 import {Alert, AlertTitle, AlertDescription} from '@/components/ui/alert'
 import {Avatar, AvatarImage, AvatarFallback} from "@/components/ui/avatar"
 import {Card, CardContent, CardFooter} from '@/components/ui/card'
-import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/components/ui/tooltip"
 
 // Icons
 import {
@@ -37,8 +36,7 @@ import {
     AlertTriangle,
     Shield,
     RefreshCw,
-    ArrowRight,
-    Key
+    ArrowRight
 } from 'lucide-react'
 import {ProviderLogo} from "@/components/sso/ProviderLogo";
 
@@ -200,7 +198,10 @@ export default function LoginPage() {
     useEffect(() => {
         const searchParams = new URLSearchParams(window.location.search)
         const redirectParam = searchParams.get('redirectTo') || searchParams.get('from')
-        if (redirectParam) {
+        // '/' isn't a real page to land on post-login (it's just where an
+        // unauthenticated visit to the root path bounces from) - treat it the
+        // same as no redirect param at all and fall back to the dashboard.
+        if (redirectParam && redirectParam !== '/') {
             setRedirectTo(redirectParam)
         }
 
@@ -308,7 +309,7 @@ export default function LoginPage() {
             }
 
             // Handle 2FA requirement
-            if (response.status === 403 && responseData.requiresSecondFactor) {
+            if (responseData.requiresSecondFactor) {
                 sessionStorage.setItem('2faSessionToken', responseData.sessionToken)
                 sessionStorage.setItem('2faType', responseData.secondFactorType)
                 window.location.href = '/two-factor'
@@ -355,7 +356,7 @@ export default function LoginPage() {
             const responseData = await response.json()
 
             // Handle 2FA requirement
-            if (response.status === 403 && responseData.requiresSecondFactor) {
+            if (responseData.requiresSecondFactor) {
                 sessionStorage.setItem('2faSessionToken', responseData.sessionToken)
                 sessionStorage.setItem('2faType', responseData.secondFactorType)
                 window.location.href = '/two-factor'
@@ -515,7 +516,7 @@ export default function LoginPage() {
                     >
                         <div className="mb-8">
                             <div
-                                className="w-24 h-24 bg-gradient-to-br from-green-100 to-green-200 dark:from-green-900/30 dark:to-green-800/30 rounded-full flex items-center justify-center mx-auto shadow-md">
+                                className="w-20 h-20 bg-emerald-50 dark:bg-emerald-950/40 rounded-full flex items-center justify-center mx-auto">
                                 <CheckCircle2 className="h-12 w-12 text-green-600 dark:text-green-400"
                                               strokeWidth={1.5}/>
                             </div>
@@ -530,7 +531,7 @@ export default function LoginPage() {
                     </motion.div>
                 ) : (
                     <div className="w-full max-w-sm mx-auto">
-                        <Card className="w-full shadow-lg border-t-4 border-t-primary">
+                        <Card className="w-full shadow-sm">
                             <CardContent className="pt-6">
                                 <AnimatePresence mode="wait">
                                     {step === 'email' ? (
@@ -689,7 +690,7 @@ export default function LoginPage() {
 
                                             <div className="flex flex-col items-center space-y-4">
                                                 <Avatar
-                                                    className="h-20 w-20 bg-gradient-to-br from-primary/20 to-primary/5 rounded-lg shadow-sm">
+                                                    className="h-16 w-16 bg-primary/10 rounded-xl">
                                                     <AvatarImage
                                                         src={userPreview?.avatarUrl}
                                                         alt={userPreview?.name || "User avatar"}
@@ -725,17 +726,15 @@ export default function LoginPage() {
                                                         </Link>
                                                     </div>
                                                     <div className="relative">
-                                                        <Lock
-                                                            className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
                                                         <Input
                                                             id="password"
                                                             {...passwordForm.register('password')}
                                                             type={showPassword ? 'text' : 'password'}
                                                             placeholder="••••••••"
-                                                            className="h-11 pl-10 pr-10"
+                                                            className="h-11 pr-10"
                                                             autoComplete="current-password"
                                                             autoFocus
-                                                            startIcon={<Key/>}
+                                                            startIcon={<Lock/>}
                                                         />
                                                         <Button
                                                             type="button" variant="ghost"
@@ -828,7 +827,7 @@ export default function LoginPage() {
 
                                             <div className="text-center space-y-4">
                                                 <div
-                                                    className="w-16 h-16 bg-gradient-to-br from-amber-100 to-red-100 dark:from-amber-900/30 dark:to-red-900/30 rounded-full flex items-center justify-center mx-auto">
+                                                    className="w-16 h-16 bg-amber-50 dark:bg-amber-950/40 rounded-full flex items-center justify-center mx-auto">
                                                     <AlertTriangle
                                                         className="h-8 w-8 text-amber-600 dark:text-amber-400"/>
                                                 </div>
@@ -923,21 +922,7 @@ export default function LoginPage() {
                                 {step === 'email' && (
                                     <div className="text-center pt-2">
                                         <p className="text-sm text-muted-foreground">
-                                            Don&apos;t have an account?{' '}
-                                            <TooltipProvider>
-                                                <Tooltip>
-                                                    <TooltipTrigger asChild>
-                                                        <Button variant="link" className="p-0 h-auto text-primary"
-                                                                onClick={() => setError("Contact your administrator for an invitation to join.")}>
-                                                            Request access
-                                                        </Button>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>
-                                                        <p className="max-w-xs">You need an invitation to create an
-                                                            account</p>
-                                                    </TooltipContent>
-                                                </Tooltip>
-                                            </TooltipProvider>
+                                            Don&apos;t have an account? Ask an admin for an invitation.
                                         </p>
                                     </div>
                                 )}

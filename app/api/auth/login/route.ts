@@ -7,6 +7,7 @@ import {createAuditLog} from '@/lib/utils/auditLog'
 import {checkPasswordBreach} from '@/lib/services/auth/password-breach'
 import {shouldUseSecureCookies} from '@/lib/utils/cookies'
 import {checkRateLimit} from '@/lib/utils/rate-limit'
+import {isMfaRequiredForRole, hasStrongAuth} from '@/lib/auth/mfa-policy'
 
 const loginSchema = z.object({
     email: z.string().email(),
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
                 name: true,
                 role: true,
                 lastLoginAt: true,
-                twoFactorMode: true, // this will eventually be reworked
+                totpEnabledAt: true,
             },
         })
 
@@ -252,6 +253,35 @@ export async function POST(request: NextRequest) {
             }
         }
 
+        // If the user has TOTP enabled, the password is only the first factor -
+        // hand off to a short-lived pending session instead of issuing tokens.
+        if (user.totpEnabledAt) {
+            const session = await db.twoFactorSession.create({
+                data: {
+                    userId: user.id,
+                    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+                },
+            })
+
+            try {
+                await createAuditLog('LOGIN_FIRST_FACTOR_SUCCESS', user.id, user.id, {
+                    email: user.email,
+                    ipAddress,
+                    userAgent,
+                    timestamp: new Date().toISOString(),
+                    attemptLogId
+                });
+            } catch (auditLogError) {
+                console.error('Failed to create first-factor success audit log:', auditLogError);
+            }
+
+            return NextResponse.json({
+                requiresSecondFactor: true,
+                secondFactorType: 'totp',
+                sessionToken: session.id,
+            })
+        }
+
         // Update user's last login timestamp
         await db.user.update({
             where: {id: user.id},
@@ -310,6 +340,9 @@ export async function POST(request: NextRequest) {
                 name: user.name,
                 role: user.role,
                 lastLoginAt: user.lastLoginAt,
+                totpEnabled: false, // reaching here means TOTP wasn't enabled (see check above)
+                mfaRequired: await isMfaRequiredForRole(user.role),
+                mfaSatisfied: await hasStrongAuth(user.id, null),
             },
             ...tokens,
         }

@@ -2,11 +2,23 @@
 
 import React, { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { User } from '@prisma/client';
+import type { Role } from '@prisma/client';
 import { installFetchInterceptor } from '@/lib/auth/fetch-interceptor'
 
+/** Shape returned by /api/auth/me and the login endpoints - a client-safe
+ * projection of the User model, never the full Prisma row (no password hash). */
+export interface AuthUser {
+    id: string
+    email: string
+    name: string | null
+    role: Role
+    totpEnabled: boolean
+    mfaRequired: boolean
+    mfaSatisfied: boolean
+}
+
 interface AuthContextType {
-    user: User | null
+    user: AuthUser | null
     login: (email: string, password: string) => Promise<void>
     logout: () => Promise<void>
     isLoading: boolean
@@ -26,7 +38,7 @@ export function AuthProvider({
     children: React.ReactNode
     testRefresh?: boolean
 }) {
-    const [user, setUser] = useState<User | null>(null)
+    const [user, setUser] = useState<AuthUser | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const router = useRouter()
     // @ts-expect-error 1 arg but zero nw

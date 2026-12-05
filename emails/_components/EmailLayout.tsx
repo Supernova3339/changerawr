@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {Body, Container, Head, Hr, Html, Img, Preview, Section, Text} from '@react-email/components';
+import {Body, Container, Head, Hr, Html, Img, Preview, Section, Text} from 'react-email';
 import {accents, darkModeCss, theme, type AccentColor} from '../_lib/theme';
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';

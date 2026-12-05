@@ -100,7 +100,14 @@ const formatDate = (dateString: string, timeZone = 'UTC') => {
     }
 };
 
-export function PasskeysSection() {
+interface PasskeysSectionProps {
+    /** Renders without its own Card/header chrome, for composing inside a shared parent section. */
+    embedded?: boolean;
+    /** Called after a passkey is successfully added. */
+    onAdded?: () => void;
+}
+
+export function PasskeysSection({embedded = false, onAdded}: PasskeysSectionProps = {}) {
     const timezone = useTimezone();
     const [passkeys, setPasskeys] = useState<Passkey[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -183,6 +190,7 @@ export function PasskeysSection() {
             setNewPasskeyName('');
             setShowAddDialog(false);
             fetchPasskeys();
+            onAdded?.();
         } catch (error) {
             console.error('Passkey registration error:', error);
             toast({
@@ -223,143 +231,168 @@ export function PasskeysSection() {
     };
 
     if (!supportsWebAuthn) {
+        const notSupportedContent = (
+            <>
+                <div className="flex items-center gap-2">
+                    <AlertCircle className="h-5 w-5 text-warning" />
+                    <CardTitle>Passkeys not supported</CardTitle>
+                </div>
+                <CardDescription>
+                    Your browser doesn&apos;t support passkeys. Please use a modern browser to enable this security feature.
+                </CardDescription>
+            </>
+        );
+        if (embedded) {
+            return <div className="space-y-2">{notSupportedContent}</div>;
+        }
         return (
             <Card className="border-warning">
-                <CardHeader>
-                    <div className="flex items-center gap-2">
-                        <AlertCircle className="h-5 w-5 text-warning" />
-                        <CardTitle>Passkeys Not Supported</CardTitle>
-                    </div>
-                    <CardDescription>
-                        Your browser doesn&apos;t support passkeys. Please use a modern browser to enable this security feature.
-                    </CardDescription>
-                </CardHeader>
+                <CardHeader>{notSupportedContent}</CardHeader>
             </Card>
         );
     }
 
-    return (
+    const header = (
+        <div className="flex items-center justify-between">
+            <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2">
+                    <Shield className="h-5 w-5 text-primary" />
+                    Passkeys
+                </CardTitle>
+                {!embedded && (
+                    <CardDescription>
+                        Secure, passwordless authentication for your account
+                    </CardDescription>
+                )}
+            </div>
+            <Button
+                variant="ghost"
+                size="sm"
+                className="gap-2"
+                onClick={() => setShowInfoDialog(true)}
+            >
+                <Info className="h-4 w-4" />
+                Learn More
+            </Button>
+        </div>
+    );
+
+    const body = (
         <>
-            <Card>
-                <CardHeader>
+            {isLoading ? (
+                <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+            ) : passkeys.length === 0 ? (
+                <div className="text-center py-8">
+                    <div className="mx-auto w-fit rounded-full bg-primary/10 p-4 mb-4">
+                        <Key className="h-8 w-8 text-primary" />
+                    </div>
+                    <h3 className="font-semibold text-lg mb-2">No passkeys yet</h3>
+                    <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
+                        Add a passkey to enable secure, passwordless authentication for your account.
+                    </p>
+                    <Button onClick={() => setShowAddDialog(true)} className="gap-2">
+                        <Plus className="h-4 w-4" />
+                        Add your first passkey
+                    </Button>
+                </div>
+            ) : (
+                <div className="space-y-6">
                     <div className="flex items-center justify-between">
-                        <div className="space-y-1">
-                            <CardTitle className="flex items-center gap-2">
-                                <Shield className="h-5 w-5 text-primary" />
-                                Passkeys
-                            </CardTitle>
-                            <CardDescription>
-                                Secure, passwordless authentication for your account
-                            </CardDescription>
+                        <div className="flex items-center gap-4">
+                            <Badge variant="secondary" className="gap-1">
+                                <Check className="h-3 w-3" />
+                                {passkeys.length} Active
+                            </Badge>
                         </div>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="gap-2"
-                            onClick={() => setShowInfoDialog(true)}
-                        >
-                            <Info className="h-4 w-4" />
-                            Learn More
+                        <Button onClick={() => setShowAddDialog(true)} className="gap-2">
+                            <Plus className="h-4 w-4" />
+                            Add Passkey
                         </Button>
                     </div>
+
+                    <Separator />
+
+                    <AnimatePresence initial={false}>
+                        <div className="space-y-3">
+                            {passkeys.map((passkey, index) => (
+                                <motion.div
+                                    key={passkey.id}
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -20 }}
+                                    transition={{ duration: 0.2, delay: index * 0.05 }}
+                                >
+                                    <div className="flex items-center gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                                        <div className="flex-shrink-0">
+                                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                                {getDeviceIcon(passkey.name)}
+                                            </div>
+                                        </div>
+                                        <div className="flex-grow min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <h4 className="font-medium truncate">{passkey.name}</h4>
+                                                {!passkey.lastUsedAt && (
+                                                    <Badge variant="outline" className="text-xs">
+                                                        Never used
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                                                <span>Added {formatDate(passkey.createdAt, timezone)}</span>
+                                                {passkey.lastUsedAt && (
+                                                    <>
+                                                        <span>•</span>
+                                                        <span>Last used {formatDate(passkey.lastUsedAt, timezone)}</span>
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="flex-shrink-0">
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="text-destructive hover:text-destructive"
+                                                            onClick={() => setDeleteId(passkey.id)}
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>Delete passkey</TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            ))}
+                        </div>
+                    </AnimatePresence>
+                </div>
+            )}
+        </>
+    );
+
+    return (
+        <>
+            {embedded ? (
+                <div className="space-y-4">
+                    {header}
+                    {body}
+                </div>
+            ) : (
+            <Card>
+                <CardHeader>
+                    {header}
                 </CardHeader>
                 <CardContent>
-                    {isLoading ? (
-                        <div className="flex items-center justify-center py-8">
-                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                        </div>
-                    ) : passkeys.length === 0 ? (
-                        <div className="text-center py-8">
-                            <div className="mx-auto w-fit rounded-full bg-primary/10 p-4 mb-4">
-                                <Key className="h-8 w-8 text-primary" />
-                            </div>
-                            <h3 className="font-semibold text-lg mb-2">No passkeys yet</h3>
-                            <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
-                                Add a passkey to enable secure, passwordless authentication for your account.
-                            </p>
-                            <Button onClick={() => setShowAddDialog(true)} className="gap-2">
-                                <Plus className="h-4 w-4" />
-                                Add your first passkey
-                            </Button>
-                        </div>
-                    ) : (
-                        <div className="space-y-6">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-4">
-                                    <Badge variant="secondary" className="gap-1">
-                                        <Check className="h-3 w-3" />
-                                        {passkeys.length} Active
-                                    </Badge>
-                                </div>
-                                <Button onClick={() => setShowAddDialog(true)} className="gap-2">
-                                    <Plus className="h-4 w-4" />
-                                    Add Passkey
-                                </Button>
-                            </div>
-
-                            <Separator />
-
-                            <AnimatePresence initial={false}>
-                                <div className="space-y-3">
-                                    {passkeys.map((passkey, index) => (
-                                        <motion.div
-                                            key={passkey.id}
-                                            initial={{ opacity: 0, y: 20 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            exit={{ opacity: 0, y: -20 }}
-                                            transition={{ duration: 0.2, delay: index * 0.05 }}
-                                        >
-                                            <div className="flex items-center gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                                                <div className="flex-shrink-0">
-                                                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                                                        {getDeviceIcon(passkey.name)}
-                                                    </div>
-                                                </div>
-                                                <div className="flex-grow min-w-0">
-                                                    <div className="flex items-center gap-2">
-                                                        <h4 className="font-medium truncate">{passkey.name}</h4>
-                                                        {!passkey.lastUsedAt && (
-                                                            <Badge variant="outline" className="text-xs">
-                                                                Never used
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                                                        <span>Added {formatDate(passkey.createdAt, timezone)}</span>
-                                                        {passkey.lastUsedAt && (
-                                                            <>
-                                                                <span>•</span>
-                                                                <span>Last used {formatDate(passkey.lastUsedAt, timezone)}</span>
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                <div className="flex-shrink-0">
-                                                    <TooltipProvider>
-                                                        <Tooltip>
-                                                            <TooltipTrigger asChild>
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="text-destructive hover:text-destructive"
-                                                                    onClick={() => setDeleteId(passkey.id)}
-                                                                >
-                                                                    <Trash2 className="h-4 w-4" />
-                                                                </Button>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>Delete passkey</TooltipContent>
-                                                        </Tooltip>
-                                                    </TooltipProvider>
-                                                </div>
-                                            </div>
-                                        </motion.div>
-                                    ))}
-                                </div>
-                            </AnimatePresence>
-                        </div>
-                    )}
+                    {body}
                 </CardContent>
             </Card>
+            )}
 
             {/* Add Passkey Dialog */}
             <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>

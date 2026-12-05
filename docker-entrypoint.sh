@@ -96,6 +96,25 @@ else
     exit 1
 fi
 
+# Migrations reporting "complete" only means Prisma's own bookkeeping is
+# reconciled (including anything self-heal fixed above) - it doesn't confirm
+# the live schema actually matches prisma/schema. This is a read-only check
+# that never blocks a deploy unless FAIL_ON_SCHEMA_DRIFT=1 is explicitly set.
+echo "🦖 Verifying schema matches prisma/schema..."
+write_step "schema-verify" "running" "Verifying database schema"
+chmod +x scripts/verify-schema.sh
+if timeout 60 bash scripts/verify-schema.sh; then
+    if [ -f /tmp/changerawr-schema-drift.sql ]; then
+        write_step "schema-verify" "warning" "Schema drift detected - see /tmp/changerawr-schema-drift.sql"
+    else
+        write_step "schema-verify" "done" "Schema verified against prisma/schema"
+    fi
+else
+    write_step "schema-verify" "error" "Schema drift detected (FAIL_ON_SCHEMA_DRIFT=1)"
+    echo "❌ Schema verification failed - check logs above for the required SQL"
+    exit 1
+fi
+
 echo "🦖 Building widget..."
 write_step "widget" "running" "Building widget"
 if timeout 180 npm run build:widget; then

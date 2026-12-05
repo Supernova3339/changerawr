@@ -22,10 +22,23 @@ model User {
   passwordResets    PasswordReset[]
   passkeys          Passkey[]
   lastChallenge     String?
-  twoFactorMode     TwoFactorMode?     @default(NONE)
+  totpSecret        String? // AES-encrypted via lib/services/extensions/settings-encryption.ts
+  totpEnabledAt     DateTime? // null = not active/pending, set = active MFA
+  mfaBackupCodes    MfaBackupCode[]
   twoFactorSessions TwoFactorSession[]
   CliAuthCode       CliAuthCode[]
   changelogEntryRevisions ChangelogEntryRevision[]
+}
+
+model MfaBackupCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model RefreshToken {
@@ -130,13 +143,14 @@ model PasswordReset {
   @@index([email])
 }
 
+// Short-lived, single-use pointer for a pending TOTP second factor between a
+// successful first factor (password or passkey) and final token issuance.
 model TwoFactorSession {
-  id        String        @id @default(cuid())
+  id        String   @id @default(cuid())
   userId    String
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      TwoFactorMode
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
-  createdAt DateTime      @default(now())
+  createdAt DateTime @default(now())
 
   @@index([userId])
   @@index([expiresAt])

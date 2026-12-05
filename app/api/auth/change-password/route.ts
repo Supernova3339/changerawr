@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { validateAuthAndGetUser } from '@/lib/utils/changelog';
 import { verifyPassword, hashPassword } from '@/lib/auth/password';
 import { checkPasswordBreach, passwordBreachErrorPayload } from '@/lib/services/auth/password-breach';
+import { getPasswordPolicy, validatePassword } from '@/lib/auth/password-policy';
 import { z } from 'zod';
 
 const changePasswordSchema = z.object({
@@ -65,6 +66,12 @@ export async function POST(request: Request) {
                 { error: 'Current password is incorrect' },
                 { status: 401 }
             );
+        }
+
+        const policy = await getPasswordPolicy();
+        const policyResult = validatePassword(newPassword, policy);
+        if (!policyResult.valid) {
+            return NextResponse.json({ error: 'Validation failed', details: policyResult.errors }, { status: 400 });
         }
 
         // Reject known-compromised passwords

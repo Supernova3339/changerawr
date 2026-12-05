@@ -1,125 +1,127 @@
 // app/api/auth/login/second-factor/route.ts
-import "reflect-metadata"
-import { NextResponse } from 'next/server'
-import { db } from '@/lib/db'
-import { verifyPassword } from '@/lib/auth/password'
-import { generateTokens } from '@/lib/auth/tokens'
-import { z } from 'zod'
-import { verifyAuthentication } from '@/lib/auth/webauthn'
-import { shouldUseSecureCookies } from '@/lib/utils/cookies'
+import {NextResponse} from 'next/server'
+import {db} from '@/lib/db'
+import {generateTokens} from '@/lib/auth/tokens'
+import {z} from 'zod'
+import {shouldUseSecureCookies} from '@/lib/utils/cookies'
+import {checkRateLimit} from '@/lib/utils/rate-limit'
+import {createAuditLog} from '@/lib/utils/auditLog'
+import {decryptSetting} from '@/lib/services/extensions/settings-encryption'
+import {verifyTotpToken, verifyBackupCode} from '@/lib/auth/totp'
+import {isMfaRequiredForRole} from '@/lib/auth/mfa-policy'
 
 const secondFactorSchema = z.object({
     sessionToken: z.string(),
-    secondFactorPassword: z.string().min(8).optional(),
-    passkeyResponse: z.any().optional(),
-    challenge: z.string().optional(),
-    passkeyVerified: z.boolean().optional(),
+    code: z.string().min(6),
 })
 
 export async function POST(request: Request) {
     try {
         const body = await request.json()
-        const {
-            sessionToken,
-            secondFactorPassword,
-            passkeyResponse,
-            challenge
-        } = secondFactorSchema.parse(body)
+        const {sessionToken, code} = secondFactorSchema.parse(body)
 
-        // Find the 2FA session
+        // The session token itself is the rate-limit key (not IP) - this is a
+        // post-first-factor verification step, so the attacker already has a
+        // valid password/passkey and is specifically brute-forcing a 6-digit
+        // TOTP code or an 8-character backup code against one pending session.
+        const rateLimit = checkRateLimit(`mfa-verify:${sessionToken}`, 5, 5 * 60 * 1000)
+        if (!rateLimit.allowed) {
+            return NextResponse.json(
+                {error: 'Too many attempts. Please request a new login.'},
+                {status: 429}
+            )
+        }
+
         const session = await db.twoFactorSession.findUnique({
-            where: { id: sessionToken },
-            include: { user: true }
+            where: {id: sessionToken},
+            include: {user: true}
         })
 
         if (!session || session.expiresAt < new Date()) {
             return NextResponse.json(
-                { error: 'Invalid or expired session' },
-                { status: 401 }
+                {error: 'Invalid or expired session'},
+                {status: 401}
             )
         }
 
-        // Verify based on the 2FA type
-        if (session.type === 'PASSWORD_PLUS_PASSKEY' && passkeyResponse && challenge) {
-            // Verify passkey
-            const passkeys = await db.passkey.findMany({
-                where: { userId: session.user.id }
+        const user = session.user
+
+        let verified = false
+
+        if (user.totpSecret && /^\d{6}$/.test(code)) {
+            const secret = decryptSetting(user.totpSecret)
+            verified = verifyTotpToken(secret, code)
+        }
+
+        if (!verified) {
+            // Try as a backup code instead
+            const backupCodes = await db.mfaBackupCode.findMany({
+                where: {userId: user.id, usedAt: null}
             })
 
-            let passkeyVerified = false
-            for (const passkey of passkeys) {
-                try {
-                    const verification = await verifyAuthentication(
-                        passkeyResponse,
-                        challenge,
-                        passkey.publicKey,
-                        passkey.counter
-                    )
-
-                    if (verification.verified) {
-                        // Update passkey counter
-                        await db.passkey.update({
-                            where: { id: passkey.id },
-                            data: {
-                                counter: verification.authenticationInfo.newCounter,
-                                lastUsedAt: new Date()
-                            }
-                        })
-                        passkeyVerified = true
-                        break
-                    }
-                } catch {
-                    // this continues
+            for (const backupCode of backupCodes) {
+                if (await verifyBackupCode(code, backupCode.codeHash)) {
+                    await db.mfaBackupCode.update({
+                        where: {id: backupCode.id},
+                        data: {usedAt: new Date()}
+                    })
+                    verified = true
+                    break
                 }
             }
-
-            if (!passkeyVerified) {
-                return NextResponse.json(
-                    { error: 'Passkey verification failed' },
-                    { status: 401 }
-                )
-            }
         }
 
-        if (session.type === 'PASSKEY_PLUS_PASSWORD' && secondFactorPassword) {
-            const isValidPassword = await verifyPassword(
-                secondFactorPassword,
-                session.user.password
+        if (!verified) {
+            try {
+                await createAuditLog('MFA_VERIFY_FAILURE', user.id, user.id, {
+                    timestamp: new Date().toISOString()
+                })
+            } catch (auditLogError) {
+                console.error('Failed to create MFA verify failure audit log:', auditLogError)
+            }
+
+            return NextResponse.json(
+                {error: 'Invalid code'},
+                {status: 401}
             )
-            if (!isValidPassword) {
-                return NextResponse.json(
-                    { error: 'Invalid password' },
-                    { status: 401 }
-                )
-            }
         }
 
-        // Delete the 2FA session
+        // Consume the session (single use)
         await db.twoFactorSession.delete({
-            where: { id: sessionToken }
+            where: {id: sessionToken}
         })
 
-        // Update last login
         await db.user.update({
-            where: { id: session.user.id },
-            data: { lastLoginAt: new Date() }
+            where: {id: user.id},
+            data: {lastLoginAt: new Date()}
         })
 
-        // Generate tokens
-        const tokens = await generateTokens(session.user.id)
+        try {
+            await createAuditLog('LOGIN_SUCCESS', user.id, user.id, {
+                email: user.email,
+                role: user.role,
+                mfaVerified: true,
+                timestamp: new Date().toISOString()
+            })
+        } catch (auditLogError) {
+            console.error('Failed to create login success audit log:', auditLogError)
+        }
 
-        // Create response with user data
+        const tokens = await generateTokens(user.id)
+
         const response = {
             user: {
-                id: session.user.id,
-                email: session.user.email,
-                name: session.user.name,
-                role: session.user.role,
+                id: user.id,
+                email: user.email,
+                name: user.name,
+                role: user.role,
+                totpEnabled: true,
+                mfaRequired: await isMfaRequiredForRole(user.role),
+                mfaSatisfied: true, // just verified TOTP
             },
             ...tokens,
         }
 
-        // Create response and set cookies
         const nextResponse = NextResponse.json(response)
 
         const useSecure = shouldUseSecureCookies(request)
@@ -144,15 +146,15 @@ export async function POST(request: Request) {
     } catch (error) {
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { error: 'Validation failed', details: error.issues },
-                { status: 400 }
+                {error: 'Validation failed', details: error.issues},
+                {status: 400}
             )
         }
 
         console.error('Second factor verification error:', error)
         return NextResponse.json(
-            { error: 'Second factor verification failed' },
-            { status: 500 }
+            {error: 'Second factor verification failed'},
+            {status: 500}
         )
     }
 }

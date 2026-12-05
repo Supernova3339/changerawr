@@ -32,12 +32,6 @@ enum SubscriptionType {
   DIGEST_ONLY // Only receive digest emails
 }
 
-enum TwoFactorMode {
-  NONE // No additional security
-  PASSKEY_PLUS_PASSWORD // Passkey login requires password
-  PASSWORD_PLUS_PASSKEY // Password login requires passkey
-}
-
 enum ScheduledJobType {
   PUBLISH_CHANGELOG_ENTRY
   UNPUBLISH_CHANGELOG_ENTRY

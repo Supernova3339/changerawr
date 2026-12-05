@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {Column, Link, Row, Section, Text} from '@react-email/components';
+import {Column, Link, Row, Section, Text} from 'react-email';
 import {renderMarkdownSync} from '@/lib/services/core/markdown/useCustomExtensions';
 import {EmailLayout, EmailHeading, EmailSubheading, EmailText, EmailDivider, accents} from './_components/EmailLayout';
 import {personalizedGreeting, theme} from './_lib/theme';

@@ -54,6 +54,7 @@ import {
     ShieldCheck,
     Globe,
     Calendar,
+    Lock,
 } from 'lucide-react'
 import {zodResolver} from '@hookform/resolvers/zod'
 import {useForm} from 'react-hook-form'
@@ -62,6 +63,7 @@ import Link from "next/link"
 import {appInfo} from "@/lib/app-info";
 import {RadioGroup, RadioGroupItem} from '@/components/ui/radio-group'
 import {SearchableSelect} from '@/components/ui/searchable-select'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {Badge} from '@/components/ui/badge'
 import {
     Dialog,
@@ -98,6 +100,12 @@ function buildConfigSchema(sponsored: boolean) {
         allowUserTimezone: z.boolean(),
         panelIpWhitelistEnabled: z.boolean(),
         panelIpWhitelist: z.array(z.string()),
+        requireMfa: z.enum(['OFF', 'ADMINS_ONLY', 'ALL']),
+        passwordMinLength: z.number().min(8).max(128),
+        passwordRequireUppercase: z.boolean(),
+        passwordRequireLowercase: z.boolean(),
+        passwordRequireNumber: z.boolean(),
+        passwordRequireSymbol: z.boolean(),
     })
 }
 
@@ -118,6 +126,12 @@ type SystemConfig = {
     panelIpWhitelistEnabled: boolean
     panelIpWhitelist: string[]
     nginxAgentConfigured?: boolean
+    requireMfa: 'OFF' | 'ADMINS_ONLY' | 'ALL'
+    passwordMinLength: number
+    passwordRequireUppercase: boolean
+    passwordRequireLowercase: boolean
+    passwordRequireNumber: boolean
+    passwordRequireSymbol: boolean
 }
 
 export default function SystemConfigPage() {
@@ -173,6 +187,12 @@ export default function SystemConfigPage() {
             allowUserTimezone: true,
             panelIpWhitelistEnabled: false,
             panelIpWhitelist: [],
+            requireMfa: 'OFF' as const,
+            passwordMinLength: 8,
+            passwordRequireUppercase: false,
+            passwordRequireLowercase: false,
+            passwordRequireNumber: false,
+            passwordRequireSymbol: false,
         },
         values: config ? {
             defaultInvitationExpiry: config.defaultInvitationExpiry,
@@ -187,6 +207,12 @@ export default function SystemConfigPage() {
             allowUserTimezone: config.allowUserTimezone,
             panelIpWhitelistEnabled: config.panelIpWhitelistEnabled ?? false,
             panelIpWhitelist: config.panelIpWhitelist ?? [],
+            requireMfa: config.requireMfa ?? 'OFF',
+            passwordMinLength: config.passwordMinLength ?? 8,
+            passwordRequireUppercase: config.passwordRequireUppercase ?? false,
+            passwordRequireLowercase: config.passwordRequireLowercase ?? false,
+            passwordRequireNumber: config.passwordRequireNumber ?? false,
+            passwordRequireSymbol: config.passwordRequireSymbol ?? false,
         } : undefined,
     })
 
@@ -1149,6 +1175,101 @@ export default function SystemConfigPage() {
                                                             </FormItem>
                                                         )}
                                                     />
+                                                </CardContent>
+                                            </Card>
+
+                                            <Card>
+                                                <CardHeader>
+                                                    <CardTitle className="flex items-center gap-2">
+                                                        <ShieldCheck className="h-5 w-5"/>
+                                                        Multi-Factor Authentication
+                                                    </CardTitle>
+                                                    <CardDescription>
+                                                        Require users to enroll an authenticator app before they can
+                                                        use the dashboard. Enforcement is immediate - anyone not yet
+                                                        enrolled is blocked on their next request until they set it up.
+                                                    </CardDescription>
+                                                </CardHeader>
+                                                <CardContent>
+                                                    <FormField
+                                                        control={form.control}
+                                                        name="requireMfa"
+                                                        render={({field}) => (
+                                                            <FormItem>
+                                                                <FormLabel>Require MFA</FormLabel>
+                                                                <Select value={field.value} onValueChange={field.onChange}>
+                                                                    <FormControl>
+                                                                        <SelectTrigger>
+                                                                            <SelectValue/>
+                                                                        </SelectTrigger>
+                                                                    </FormControl>
+                                                                    <SelectContent>
+                                                                        <SelectItem value="OFF">Off</SelectItem>
+                                                                        <SelectItem value="ADMINS_ONLY">Admins only</SelectItem>
+                                                                        <SelectItem value="ALL">Everyone</SelectItem>
+                                                                    </SelectContent>
+                                                                </Select>
+                                                                <FormDescription>
+                                                                    &quot;Admins only&quot; applies to users with the Admin role; &quot;Everyone&quot; applies to all roles.
+                                                                </FormDescription>
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                </CardContent>
+                                            </Card>
+
+                                            <Card>
+                                                <CardHeader>
+                                                    <CardTitle className="flex items-center gap-2">
+                                                        <Lock className="h-5 w-5"/>
+                                                        Password Requirements
+                                                    </CardTitle>
+                                                    <CardDescription>
+                                                        Applied when a user registers, resets, or changes their password.
+                                                    </CardDescription>
+                                                </CardHeader>
+                                                <CardContent className="space-y-6">
+                                                    <FormField
+                                                        control={form.control}
+                                                        name="passwordMinLength"
+                                                        render={({field}) => (
+                                                            <FormItem>
+                                                                <FormLabel>Minimum length</FormLabel>
+                                                                <FormControl>
+                                                                    <Input
+                                                                        type="number"
+                                                                        min={8}
+                                                                        max={128}
+                                                                        value={field.value}
+                                                                        onChange={(e) => field.onChange(Number(e.target.value))}
+                                                                        className="w-24"
+                                                                    />
+                                                                </FormControl>
+                                                            </FormItem>
+                                                        )}
+                                                    />
+
+                                                    {([
+                                                        ['passwordRequireUppercase', 'Require an uppercase letter'],
+                                                        ['passwordRequireLowercase', 'Require a lowercase letter'],
+                                                        ['passwordRequireNumber', 'Require a number'],
+                                                        ['passwordRequireSymbol', 'Require a symbol'],
+                                                    ] as const).map(([name, label]) => (
+                                                        <FormField
+                                                            key={name}
+                                                            control={form.control}
+                                                            name={name}
+                                                            render={({field}) => (
+                                                                <FormItem
+                                                                    className="flex items-center justify-between rounded-lg border p-4">
+                                                                    <FormLabel className="text-base font-normal">{label}</FormLabel>
+                                                                    <FormControl>
+                                                                        <Switch checked={field.value} onCheckedChange={field.onChange}/>
+                                                                    </FormControl>
+                                                                </FormItem>
+                                                            )}
+                                                        />
+                                                    ))}
                                                 </CardContent>
                                             </Card>
                                         </TabsContent>

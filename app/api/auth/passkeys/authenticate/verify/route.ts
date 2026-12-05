@@ -5,6 +5,7 @@ import { createAuditLog } from '@/lib/utils/auditLog'; // Add this import
 import { db } from '@/lib/db';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { shouldUseSecureCookies } from '@/lib/utils/cookies';
+import { isMfaRequiredForRole } from '@/lib/auth/mfa-policy';
 
 export async function POST(request: Request) {
     // Capture request metadata for audit logs
@@ -137,26 +138,23 @@ export async function POST(request: Request) {
 
         const user = passkey.user;
 
-        // Check if this passkey login requires a password as second factor
-        if (user.twoFactorMode === 'PASSKEY_PLUS_PASSWORD') {
-            // Create a 2FA session
+        // If the user has TOTP enabled, the passkey is only the first factor -
+        // same unified check as the plain password login path.
+        if (user.totpEnabledAt) {
             const session = await db.twoFactorSession.create({
                 data: {
                     userId: user.id,
-                    type: 'PASSKEY_PLUS_PASSWORD',
                     expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
                 },
             });
 
-            // Log successful first factor authentication
             try {
                 await createAuditLog(
-                    'LOGIN_PASSKEY_FIRST_FACTOR_SUCCESS',
+                    'LOGIN_FIRST_FACTOR_SUCCESS',
                     user.id,
                     user.id,
                     {
                         email: user.email,
-                        twoFactorMode: user.twoFactorMode,
                         passkeyId: passkey.id,
                         passkeyName: passkey.name,
                         sessionToken: session.id,
@@ -172,9 +170,8 @@ export async function POST(request: Request) {
 
             return NextResponse.json({
                 requiresSecondFactor: true,
-                secondFactorType: 'password',
+                secondFactorType: 'totp',
                 sessionToken: session.id,
-                message: 'Password verification required'
             });
         }
 
@@ -215,6 +212,9 @@ export async function POST(request: Request) {
                 email: user.email,
                 name: user.name,
                 role: user.role,
+                totpEnabled: false, // reaching here means TOTP wasn't enabled (see check above)
+                mfaRequired: await isMfaRequiredForRole(user.role),
+                mfaSatisfied: true, // just authenticated with a passkey
             },
             ...tokens,
         });
