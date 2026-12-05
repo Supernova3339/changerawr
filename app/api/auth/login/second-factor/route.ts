@@ -1,4 +1,5 @@
 // app/api/auth/login/second-factor/route.ts
+import "reflect-metadata"
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { verifyPassword } from '@/lib/auth/password'
