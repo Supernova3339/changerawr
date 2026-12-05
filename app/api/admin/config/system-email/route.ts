@@ -275,7 +275,7 @@ export async function POST(request: Request) {
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { error: 'Validation failed', details: error.errors },
+                { error: 'Validation failed', details: error.issues },
                 { status: 400 }
             );
         }
@@ -332,6 +332,15 @@ export async function PATCH(request: Request) {
         });
 
         const validatedData = testEmailSchema.parse(body);
+
+        // The form never re-fills the saved password (it's not returned by GET for
+        // security), so a test run with an untouched password field submits an empty
+        // string. Without this fallback, testing an already-saved, working
+        // configuration would always fail SMTP auth.
+        if (!validatedData.smtpPassword) {
+            const existingConfig = await db.systemConfig.findFirst({where: {id: 1}});
+            validatedData.smtpPassword = existingConfig?.smtpPassword || '';
+        }
 
         // Create audit log for test attempt before sending (in case of failure)
         try {
@@ -428,7 +437,7 @@ export async function PATCH(request: Request) {
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { error: 'Validation failed', details: error.errors },
+                { error: 'Validation failed', details: error.issues },
                 { status: 400 }
             );
         }

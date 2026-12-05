@@ -167,7 +167,8 @@ const syntaxHighlightExtension: Extension = {
             type: 'code_block',
             render: (token): string => {
                 const code = token.content;
-                let language = (token.attributes?.language || 'text').toLowerCase();
+                const rawLanguage = token.attributes?.language;
+                let language = (typeof rawLanguage === 'string' ? rawLanguage : 'text').toLowerCase();
                 language = languageAliases[language] || language;
 
                 if (!supportedLanguages.has(language)) {

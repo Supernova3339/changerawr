@@ -17,7 +17,7 @@ const updateSchema = z.object({
     isDefault: z.boolean().optional(),
     allowedEmailDomains: z.array(z.string()).optional(),
     blockExistingUsers: z.boolean().optional(),
-    requiredClaims: z.record(z.string()).optional().nullable(),
+    requiredClaims: z.record(z.string(), z.string()).optional().nullable(),
 });
 
 export async function PATCH(
@@ -85,7 +85,7 @@ export async function PATCH(
     } catch (error) {
         console.error('Failed to update SAML provider:', error);
         if (error instanceof z.ZodError) {
-            return NextResponse.json({ error: 'Validation failed', details: error.errors }, { status: 400 });
+            return NextResponse.json({ error: 'Validation failed', details: error.issues }, { status: 400 });
         }
         return NextResponse.json({ error: 'Failed to update SAML provider' }, { status: 500 });
     }

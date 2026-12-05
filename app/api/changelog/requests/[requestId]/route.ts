@@ -113,9 +113,9 @@ export async function PATCH(
 
         } catch (error) {
             if (error instanceof z.ZodError) {
-                console.log('Validation error:', error.errors);
+                console.log('Validation error:', error.issues);
                 return NextResponse.json(
-                    { error: 'Invalid request data', details: error.errors },
+                    { error: 'Invalid request data', details: error.issues },
                     { status: 400 }
                 );
             }

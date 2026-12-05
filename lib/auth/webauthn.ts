@@ -5,13 +5,11 @@ import {
     verifyAuthenticationResponse,
     type VerifiedRegistrationResponse,
     type VerifiedAuthenticationResponse,
+    type RegistrationResponseJSON,
+    type AuthenticationResponseJSON,
+    type PublicKeyCredentialCreationOptionsJSON,
+    type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/server';
-import type {
-    RegistrationResponseJSON,
-    AuthenticationResponseJSON,
-    PublicKeyCredentialCreationOptionsJSON,
-    PublicKeyCredentialRequestOptionsJSON,
-} from '@simplewebauthn/types';
 
 const rpName = 'Changerawr';
 const rpID = process.env.NEXT_PUBLIC_APP_URL
@@ -28,13 +26,12 @@ export async function generateRegistrationOptionsForUser(
     return generateRegistrationOptions({
         rpName,
         rpID,
-        userID: userId,
+        userID: new TextEncoder().encode(userId),
         userName: userEmail,
         userDisplayName: userName || userEmail,
         attestationType: 'none',
         excludeCredentials: excludeCredentials.map(cred => ({
-            id: Buffer.from(cred.id, 'base64url'),
-            type: 'public-key',
+            id: cred.id,
             transports: cred.transports as AuthenticatorTransport[],
         })),
         authenticatorSelection: {
@@ -62,8 +59,7 @@ export async function generateAuthenticationOptionsForUser(
     return generateAuthenticationOptions({
         rpID,
         allowCredentials: allowCredentials.map(cred => ({
-            id: Buffer.from(cred.id, 'base64url'),
-            type: 'public-key',
+            id: cred.id,
             transports: cred.transports as AuthenticatorTransport[],
         })),
         userVerification: 'preferred',
@@ -81,9 +77,9 @@ export async function verifyAuthentication(
         expectedChallenge,
         expectedOrigin: origin,
         expectedRPID: rpID,
-        authenticator: {
-            credentialPublicKey: Buffer.from(authenticatorPublicKey, 'base64'),
-            credentialID: Buffer.from(response.id, 'base64url'),
+        credential: {
+            id: response.id,
+            publicKey: Buffer.from(authenticatorPublicKey, 'base64'),
             counter: authenticatorCounter,
         },
     });

@@ -159,7 +159,7 @@ export function PasskeysSection() {
             const options = await optionsResponse.json();
 
             // Start WebAuthn registration
-            const registrationResponse = await startRegistration(options);
+            const registrationResponse = await startRegistration({optionsJSON: options});
 
             // Verify with server
             const verifyResponse = await fetch('/api/auth/passkeys/register/verify', {

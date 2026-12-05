@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { validateAuthAndGetUser } from '@/lib/utils/changelog';
 import { verifyRegistration } from '@/lib/auth/webauthn';
 import { db } from '@/lib/db';
-import type { RegistrationResponseJSON } from '@simplewebauthn/types';
+import type { RegistrationResponseJSON } from '@simplewebauthn/server';
 
 export async function POST(request: Request) {
     try {
@@ -39,15 +39,15 @@ export async function POST(request: Request) {
             );
         }
 
-        const { credentialPublicKey, credentialID, counter } = verification.registrationInfo;
+        const { credential } = verification.registrationInfo;
 
         // Create passkey record
         const passkey = await db.passkey.create({
             data: {
                 userId: user.id,
-                credentialId: Buffer.from(credentialID).toString('base64url'),
-                publicKey: Buffer.from(credentialPublicKey).toString('base64'),
-                counter,
+                credentialId: credential.id,
+                publicKey: Buffer.from(credential.publicKey).toString('base64'),
+                counter: credential.counter,
                 name,
                 transports: response.response.transports || [],
             },

@@ -155,7 +155,7 @@ export async function POST(
                 error: 'Validation failed',
                 message: 'Invalid request data',
                 code: 'VALIDATION_ERROR',
-                details: {errors: error.errors}
+                details: {errors: error.issues}
             };
             return NextResponse.json(errorResponse, {status: 400});
         }

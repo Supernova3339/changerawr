@@ -133,7 +133,7 @@ export async function POST(request: Request) {
                     {
                         success: false,
                         error: 'Validation failed',
-                        details: validationError.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', '),
+                        details: validationError.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', '),
                         received: body
                     },
                     { status: 400 }
@@ -183,7 +183,7 @@ export async function POST(request: Request) {
                 {
                     success: false,
                     error: 'Validation failed',
-                    details: error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')
+                    details: error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', ')
                 },
                 { status: 400 }
             );

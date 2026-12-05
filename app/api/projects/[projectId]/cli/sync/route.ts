@@ -192,13 +192,13 @@ export async function POST(
         console.error('Project sync error:', error);
 
         if (error instanceof z.ZodError) {
-            console.log('Zod validation errors:', error.errors);
+            console.log('Zod validation errors:', error.issues);
             const errorResponse: ProjectApiError = {
                 success: false,
                 error: 'Validation failed',
                 message: 'Invalid request data',
                 code: 'VALIDATION_ERROR',
-                details: {errors: error.errors}
+                details: {errors: error.issues}
             };
             return NextResponse.json(errorResponse, {status: 400});
         }

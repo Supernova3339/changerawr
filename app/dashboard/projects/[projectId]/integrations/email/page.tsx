@@ -249,7 +249,7 @@ export default function EmailIntegrationPage() {
     }, [activeTab, projectId]);
 
     // Configure main settings form
-    const form = useForm<FormValues>({
+    const form = useForm({
         resolver: zodResolver(formSchema),
         defaultValues: {
             enabled: false,
@@ -266,7 +266,7 @@ export default function EmailIntegrationPage() {
     });
 
     // Test email form
-    const testEmailForm = useForm<TestEmailFormValues>({
+    const testEmailForm = useForm({
         resolver: zodResolver(testEmailSchema),
         defaultValues: {
             testEmail: '',
@@ -274,7 +274,7 @@ export default function EmailIntegrationPage() {
     });
 
     // Send email form
-    const sendEmailForm = useForm<SendEmailFormValues>({
+    const sendEmailForm = useForm({
         resolver: zodResolver(sendEmailSchema),
         defaultValues: {
             recipientType: 'SUBSCRIBERS',
@@ -471,7 +471,7 @@ export default function EmailIntegrationPage() {
 
     const onTestSubmit = (testValues: TestEmailFormValues) => {
         // Combine form values with test email
-        const currentFormValues = form.getValues();
+        const currentFormValues = form.getValues() as FormValues;
 
         testConnection.mutate({
             ...currentFormValues,
@@ -650,7 +650,11 @@ export default function EmailIntegrationPage() {
                                                         <FormItem>
                                                             <FormLabel>SMTP Port</FormLabel>
                                                             <FormControl>
-                                                                <Input type="number" {...field} />
+                                                                <Input
+                                                                    type="number"
+                                                                    {...field}
+                                                                    value={field.value as number | string | undefined ?? ''}
+                                                                />
                                                             </FormControl>
                                                             <FormMessage/>
                                                         </FormItem>

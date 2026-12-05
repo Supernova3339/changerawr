@@ -152,7 +152,7 @@ export async function PATCH(
             return NextResponse.json(
                 {
                     error: 'Invalid role value',
-                    details: error.errors,
+                    details: error.issues,
                 },
                 { status: 400 }
             );

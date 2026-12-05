@@ -129,7 +129,7 @@ export async function POST(request: Request) {
             return NextResponse.json(
                 {
                     error: 'Invalid input',
-                    details: error.errors,
+                    details: error.issues,
                 },
                 {status: 400}
             )

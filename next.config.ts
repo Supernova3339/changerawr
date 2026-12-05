@@ -6,9 +6,7 @@ const nextConfig: NextConfig = {
     // Exclude extensions/ — they are symlinked and Turbopack's filesystem classification
     // for that subtree breaks PlainSource::from_source when any diagnostic is emitted.
     transpilePackages: ['@changerawr/markdown'],
-    reactCompiler: {
-        sources: (filename: string) => !/[/\\]extensions[/\\]/.test(filename),
-    },
+    reactCompiler: true,
     images: {
         formats: ["image/avif", "image/webp"],
         // No remote patterns needed - avatars are proxied through /api/avatar/[hash]

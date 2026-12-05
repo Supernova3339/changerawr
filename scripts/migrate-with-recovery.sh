@@ -7,70 +7,122 @@ set -e
 MAX_RETRIES=3
 RETRY_COUNT=0
 
+# Tracks, per migration, the last recovery action we took during this script
+# run (not persisted across container restarts - that's covered by Prisma's
+# own _prisma_migrations table). This stops us from flip-flopping between
+# --rolled-back and --applied on the same migration within a single run,
+# which would otherwise burn through MAX_RETRIES without making progress.
+STATE_DIR="$(mktemp -d)"
+trap 'rm -rf "$STATE_DIR"' EXIT
+
+get_last_action() {
+    local safe_name
+    safe_name=$(echo "$1" | tr -c 'a-zA-Z0-9_' '_')
+    cat "$STATE_DIR/$safe_name" 2>/dev/null || true
+}
+
+set_last_action() {
+    local safe_name
+    safe_name=$(echo "$1" | tr -c 'a-zA-Z0-9_' '_')
+    echo "$2" > "$STATE_DIR/$safe_name"
+}
+
+# Extract the migration name from a prisma error message. Handles both the
+# `` `name` `` backtick-quoted form and the bare timestamp_name form.
+extract_migration_name() {
+    local output="$1"
+    local name
+
+    # Priority 1: timestamp_name format (most reliable)
+    name=$(echo "$output" | grep -E -o "[0-9]{8,}_[A-Za-z0-9_]+" | head -1)
+
+    if [ -z "$name" ]; then
+        # Priority 2: content between backticks
+        name=$(echo "$output" | sed -n 's/.*`\([^`]*\)`.*/\1/p' | head -1)
+    fi
+
+    if [ -z "$name" ]; then
+        # Priority 3: anything that looks like a migration directory name
+        name=$(echo "$output" | grep -E -o "[0-9]{14}_[^ ]*" | head -1)
+    fi
+
+    echo "$name"
+}
+
 run_migrations() {
     echo "🦖 Attempting database migrations (attempt $((RETRY_COUNT + 1))/$MAX_RETRIES)..."
 
-    # Capture the output and error
     if OUTPUT=$(npx prisma migrate deploy 2>&1); then
         echo "$OUTPUT"
         echo "✅ Migrations completed successfully"
         return 0
-    else
-        # Check if the error is P3009 (migration already rolled back)
-        if echo "$OUTPUT" | grep -q "P3009"; then
-            echo "⚠️  P3009 error detected: Migration in failed/rolled-back state"
-            echo "$OUTPUT"
+    fi
 
-            # Extract the migration name from the error message
-            # P3009 error format: The `MIGRATION_NAME` migration started at...
-            # Priority 1: Look for timestamp_name format (most reliable)
-            # Pattern: 8+ digits, underscore, then alphanumeric with underscores
-            MIGRATION_NAME=$(echo "$OUTPUT" | grep -E -o "[0-9]{8,}_[a-z0-9_]+" | head -1)
+    echo "$OUTPUT"
 
-            if [ -z "$MIGRATION_NAME" ]; then
-                # Priority 2: Extract content between backticks using sed
-                MIGRATION_NAME=$(echo "$OUTPUT" | sed -n 's/.*`\([^`]*\)`.*/\1/p' | head -1)
+    # Word-boundary match: a plain substring check would also fire on
+    # something like "P30091" in unrelated log text and misclassify a totally
+    # different failure as P3009, triggering a blind resolve of whatever
+    # migration happens to be latest on disk.
+    if echo "$OUTPUT" | grep -qE "(^|[^0-9A-Za-z])P3009([^0-9A-Za-z]|$)"; then
+        echo "⚠️  P3009 error detected: Migration in failed/rolled-back state"
+
+        MIGRATION_NAME=$(extract_migration_name "$OUTPUT")
+
+        if [ -z "$MIGRATION_NAME" ]; then
+            echo "❌ Could not extract migration name from error, attempting generic cleanup..."
+            MIGRATIONS_DIR="prisma/schema/migrations"
+            if [ -d "$MIGRATIONS_DIR" ]; then
+                MIGRATION_NAME=$(ls -t "$MIGRATIONS_DIR" | grep -E "^[0-9]+" | head -1)
             fi
+        fi
 
-            if [ -z "$MIGRATION_NAME" ]; then
-                # Priority 3: Try to find anything that looks like a migration directory name
-                MIGRATION_NAME=$(echo "$OUTPUT" | grep -E -o "[0-9]{14}_[^ ]*" | head -1)
-            fi
+        if [ -z "$MIGRATION_NAME" ]; then
+            echo "❌ Could not determine which migration is failing"
+            return 2
+        fi
 
-            if [ -n "$MIGRATION_NAME" ]; then
-                echo "🔧 Auto-resolving migration: $MIGRATION_NAME"
-                npx prisma migrate resolve --rolled-back "$MIGRATION_NAME" || true
-                echo "✅ Migration marked as rolled-back, retrying..."
-                return 1  # Signal to retry
-            else
-                echo "❌ Could not extract migration name from error"
-                echo "Full error output:"
-                echo "$OUTPUT"
+        if [ "$(get_last_action "$MIGRATION_NAME")" = "applied" ]; then
+            echo "❌ Migration '$MIGRATION_NAME' was already marked --applied this run and is still reporting P3009"
+            echo "   This migration needs manual investigation: npx prisma migrate resolve --help"
+            return 2
+        fi
 
-                # Try resolving any failed migrations generically
-                echo "🔧 Attempting generic migration state cleanup..."
+        echo "🔧 Auto-resolving migration '$MIGRATION_NAME' as rolled-back..."
+        npx prisma migrate resolve --rolled-back "$MIGRATION_NAME" || true
+        set_last_action "$MIGRATION_NAME" "rolled-back"
+        echo "$MIGRATION_NAME" > "$STATE_DIR/.last_rolled_back"
+        echo "✅ Migration marked as rolled-back, retrying..."
+        return 1
+    fi
 
-                # Get list of migrations from the migrations directory
-                MIGRATIONS_DIR="prisma/schema/migrations"
-                if [ -d "$MIGRATIONS_DIR" ]; then
-                    # Get the most recent migration
-                    LATEST_MIGRATION=$(ls -t "$MIGRATIONS_DIR" | grep -E "^[0-9]+" | head -1)
-                    if [ -n "$LATEST_MIGRATION" ]; then
-                        echo "🔧 Resolving latest migration: $LATEST_MIGRATION"
-                        npx prisma migrate resolve --rolled-back "$LATEST_MIGRATION" || true
-                        return 1  # Signal to retry
-                    fi
-                fi
+    # Not P3009. A plain "already exists" error from postgres never mentions
+    # the migration's name - it only names the table/column/constraint - so
+    # it can't be parsed out of $OUTPUT. Instead, check whether the migration
+    # we most recently rolled back in THIS run is the one now failing: if the
+    # previous attempt rolled it back and we're immediately hitting a
+    # duplicate-object error, its DDL had already partially applied before it
+    # originally failed, so re-running that SQL from scratch can never
+    # succeed. Resolving it as --rolled-back in that case just sets up the
+    # same failure again on the next container restart (P3009 -> rolled-back
+    # -> already exists -> fatal exit -> restart -> P3009 ...), which is
+    # indistinguishable from the original "loops forever" bug. Mark it
+    # --applied instead so Prisma considers it done and moves on.
+    if echo "$OUTPUT" | grep -qiE "already exists|duplicate (column|key|table|object|constraint)"; then
+        MIGRATION_NAME=$(cat "$STATE_DIR/.last_rolled_back" 2>/dev/null || true)
 
-                return 2  # Fatal error
-            fi
-        else
-            # Not a P3009 error, display the error and fail
-            echo "❌ Migration failed with non-P3009 error:"
-            echo "$OUTPUT"
-            return 2  # Fatal error
+        if [ -n "$MIGRATION_NAME" ] && [ "$(get_last_action "$MIGRATION_NAME")" = "rolled-back" ]; then
+            echo "⚠️  Migration '$MIGRATION_NAME' appears to have partially applied already (object already exists)"
+            echo "🔧 Marking '$MIGRATION_NAME' as --applied instead of re-running its SQL..."
+            npx prisma migrate resolve --applied "$MIGRATION_NAME" || true
+            set_last_action "$MIGRATION_NAME" "applied"
+            echo "✅ Migration marked as applied, retrying..."
+            return 1
         fi
     fi
+
+    echo "❌ Migration failed with an unrecoverable error"
+    return 2
 }
 
 # Main retry loop
@@ -87,7 +139,7 @@ while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
             exit 1
         fi
 
-        # P3009 error, increment retry count and continue
+        # Recoverable error, increment retry count and continue
         RETRY_COUNT=$((RETRY_COUNT + 1))
 
         if [ $RETRY_COUNT -lt $MAX_RETRIES ]; then

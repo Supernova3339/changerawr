@@ -64,6 +64,7 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
+    AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -305,7 +306,7 @@ export default function UsersPageRevamped() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['invitations'] });
-            toast({ title: 'Invitation Revoked', description: 'The invitation link has been revoked.' });
+            toast({ title: 'Invitation Updated', description: 'The invitation has been revoked or removed.' });
         },
     });
 
@@ -782,45 +783,49 @@ export default function UsersPageRevamped() {
                                                     <TableCell className="text-right">
                                                         <div className="flex items-center justify-end gap-2">
                                                             {isActive && (
-                                                                <>
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="sm"
-                                                                        onClick={() => handleCopyInvitationLink(
-                                                                            `${window.location.origin}/register/${invitation.token}`
-                                                                        )}
-                                                                    >
-                                                                        <Copy className="h-4 w-4" />
-                                                                    </Button>
-                                                                    <AlertDialog>
-                                                                        <AlertDialogTrigger asChild>
-                                                                            <Button
-                                                                                variant="ghost"
-                                                                                size="sm"
-                                                                                className="text-red-600 hover:text-red-700 dark:text-red-500 dark:hover:text-red-400"
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    onClick={() => handleCopyInvitationLink(
+                                                                        `${window.location.origin}/register/${invitation.token}`
+                                                                    )}
+                                                                >
+                                                                    <Copy className="h-4 w-4" />
+                                                                </Button>
+                                                            )}
+                                                            {!isUsed && (
+                                                                <AlertDialog>
+                                                                    <AlertDialogTrigger asChild>
+                                                                        <Button
+                                                                            variant="ghost"
+                                                                            size="sm"
+                                                                            className="text-red-600 hover:text-red-700 dark:text-red-500 dark:hover:text-red-400"
+                                                                        >
+                                                                            <Trash2 className="h-4 w-4" />
+                                                                        </Button>
+                                                                    </AlertDialogTrigger>
+                                                                    <AlertDialogContent>
+                                                                        <AlertDialogHeader>
+                                                                            <AlertDialogTitle>
+                                                                                {isExpired ? 'Remove Invitation' : 'Revoke Invitation'}
+                                                                            </AlertDialogTitle>
+                                                                            <AlertDialogDescription>
+                                                                                {isExpired
+                                                                                    ? `This will permanently remove the expired invitation for ${invitation.email} from this list.`
+                                                                                    : `This will invalidate the invitation link for ${invitation.email}.`}
+                                                                            </AlertDialogDescription>
+                                                                        </AlertDialogHeader>
+                                                                        <AlertDialogFooter>
+                                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                            <AlertDialogAction
+                                                                                onClick={() => revokeInvitation.mutate(invitation.id)}
+                                                                                className="bg-red-600 hover:bg-red-700"
                                                                             >
-                                                                                <Trash2 className="h-4 w-4" />
-                                                                            </Button>
-                                                                        </AlertDialogTrigger>
-                                                                        <AlertDialogContent>
-                                                                            <AlertDialogHeader>
-                                                                                <AlertDialogTitle>Revoke Invitation</AlertDialogTitle>
-                                                                                <AlertDialogDescription>
-                                                                                    This will invalidate the invitation link for {invitation.email}.
-                                                                                </AlertDialogDescription>
-                                                                            </AlertDialogHeader>
-                                                                            <AlertDialogFooter>
-                                                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                                                <AlertDialogAction
-                                                                                    onClick={() => revokeInvitation.mutate(invitation.id)}
-                                                                                    className="bg-red-600 hover:bg-red-700"
-                                                                                >
-                                                                                    Revoke Invitation
-                                                                                </AlertDialogAction>
-                                                                            </AlertDialogFooter>
-                                                                        </AlertDialogContent>
-                                                                    </AlertDialog>
-                                                                </>
+                                                                                {isExpired ? 'Remove Invitation' : 'Revoke Invitation'}
+                                                                            </AlertDialogAction>
+                                                                        </AlertDialogFooter>
+                                                                    </AlertDialogContent>
+                                                                </AlertDialog>
                                                             )}
                                                         </div>
                                                     </TableCell>

@@ -1,10 +1,7 @@
 import {nanoid} from 'nanoid';
-import {render} from '@react-email/render';
-import {createTransport, SendMailOptions} from 'nodemailer';
 import {db} from '@/lib/db';
 import {PasswordResetEmail} from '@/emails/password-reset';
-import SMTPTransport from 'nodemailer/lib/smtp-transport';
-import React from "react";
+import {getSystemMailer, renderEmail, sendSystemEmail} from '@/lib/services/email/transport';
 
 export interface PasswordResetOptions {
     email: string;
@@ -93,25 +90,14 @@ export async function createPasswordResetAndSendEmail(options: PasswordResetOpti
         // Create reset link
         const resetLink = `${resetBaseUrl}/${token}`;
 
-        // Set up SMTP transport
-        const transporterOptions: SMTPTransport.Options = {
-            host: systemConfig.smtpHost,
-            port: systemConfig.smtpPort!,
-            secure: systemConfig.smtpSecure || false,
-            auth: systemConfig.smtpUser && systemConfig.smtpPassword
-                ? {
-                    user: systemConfig.smtpUser,
-                    pass: systemConfig.smtpPassword,
-                }
-                : undefined,
-            tls: {
-                rejectUnauthorized: systemConfig.smtpSecure || false,
-            },
-        };
+        const mailer = await getSystemMailer();
+        if (!mailer) {
+            return {
+                success: false,
+                message: 'System email configuration is incomplete'
+            };
+        }
 
-        const transporter = createTransport(transporterOptions);
-
-        // Generate email
         const emailComponent = PasswordResetEmail({
             resetLink,
             recipientName: user.name || undefined,
@@ -119,21 +105,14 @@ export async function createPasswordResetAndSendEmail(options: PasswordResetOpti
             expiresInMinutes: 60
         });
 
-        const htmlPromise = render(React.isValidElement(emailComponent) ? emailComponent : React.createElement("div"), {pretty: true});
-        const textPromise = render(React.isValidElement(emailComponent) ? emailComponent : React.createElement("div"), {plainText: true});
+        const {html, text} = await renderEmail(emailComponent);
 
-        const html = await htmlPromise;
-        const text = await textPromise;
-
-        const mailOptions: SendMailOptions = {
-            from: `"Changerawr" <${systemConfig.systemEmail}>`,
+        await sendSystemEmail(mailer, {
             to: user.email,
             subject: 'Reset Your Password',
             text,
             html,
-        };
-
-        await transporter.sendMail(mailOptions);
+        });
 
         return {
             success: true,

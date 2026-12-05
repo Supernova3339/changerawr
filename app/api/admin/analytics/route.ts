@@ -155,7 +155,7 @@ export async function GET(request: Request) {
                 {
                     success: false,
                     error: 'Invalid parameters',
-                    details: error.errors
+                    details: error.issues
                 },
                 {status: 400}
             );

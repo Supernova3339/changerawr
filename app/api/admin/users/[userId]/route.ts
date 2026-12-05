@@ -241,7 +241,7 @@ export async function PATCH(
                     currentUser.id,
                     {
                         targetUserId: (await context.params).userId,
-                        validationErrors: error.errors,
+                        validationErrors: error.issues,
                         timestamp: new Date().toISOString()
                     }
                 );
@@ -252,7 +252,7 @@ export async function PATCH(
             return NextResponse.json(
                 {
                     error: 'Invalid request data',
-                    details: error.errors,
+                    details: error.issues,
                 },
                 {status: 400}
             );

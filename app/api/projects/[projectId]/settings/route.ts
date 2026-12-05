@@ -488,7 +488,7 @@ export async function PATCH(
                     user.id, // Use user's own ID to avoid foreign key issues
                     {
                         projectId: (await context.params).projectId,
-                        validationErrors: error.errors,
+                        validationErrors: error.issues,
                         timestamp: new Date().toISOString()
                     }
                 );
@@ -499,7 +499,7 @@ export async function PATCH(
             return new NextResponse(
                 JSON.stringify({
                     error: 'Invalid request data',
-                    details: error.errors
+                    details: error.issues
                 }),
                 {
                     status: 400,

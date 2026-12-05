@@ -35,7 +35,10 @@
 - [x] add scopes to API keys for permissioning, also added project-level API keys.
 - [ ] allow for collecting user feedback ( NPS )
 - [ ] publish in multiple languages
-- [ ] allow for emails to support custom domains
+- [x] allow for emails to support custom domains - changelog/unsubscribe links in subscriber emails now
+  resolve the project's verified custom domain directly instead of only picking it up when the triggering
+  request happened to come from that host; from-address custom domains were already supported via
+  per-project SMTP `fromEmail`.
 
 # widget ideas
 - [x] classic widget

@@ -3,7 +3,7 @@ import { verifyAuthentication } from '@/lib/auth/webauthn';
 import { generateTokens } from '@/lib/auth/tokens';
 import { createAuditLog } from '@/lib/utils/auditLog'; // Add this import
 import { db } from '@/lib/db';
-import type { AuthenticationResponseJSON } from '@simplewebauthn/types';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { shouldUseSecureCookies } from '@/lib/utils/cookies';
 
 export async function POST(request: Request) {

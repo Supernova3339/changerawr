@@ -123,7 +123,7 @@ export default function SubscribersPage() {
     const [pageSize] = useState(10);
 
     // Add form
-    const form = useForm<SubscriberFormValues>({
+    const form = useForm({
         resolver: zodResolver(subscriberSchema),
         defaultValues: {
             email: '',
@@ -133,7 +133,7 @@ export default function SubscribersPage() {
     });
 
     // Edit form
-    const editForm = useForm<UpdateSubscriberFormValues>({
+    const editForm = useForm({
         resolver: zodResolver(updateSubscriberSchema),
         defaultValues: {
             name: '',

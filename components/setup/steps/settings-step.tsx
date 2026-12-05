@@ -39,7 +39,7 @@ export function SettingsStep({ onNext, onBack }: SettingsStepProps) {
         handleSubmit,
         setValue,
         watch,
-    } = useForm<SettingsFormValues>({
+    } = useForm({
         resolver: zodResolver(settingsSchema),
         defaultValues: {
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -92,7 +92,7 @@ export function SettingsStep({ onNext, onBack }: SettingsStepProps) {
         }
         // Still creates SystemConfig (required for setup to be considered
         // complete) but with every default, including the browser-detected timezone.
-        await saveSettings({ timezone: watch('timezone') });
+        await saveSettings({ timezone: watch('timezone') || 'UTC' });
     };
 
     return (

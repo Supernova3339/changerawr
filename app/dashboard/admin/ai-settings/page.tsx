@@ -267,7 +267,7 @@ export default function AISettingsPage() {
                                         </div>
                                         <p className="text-sm text-muted-foreground">
                                             Keys start with <code className="text-xs bg-muted px-1 py-0.5 rounded">sk-</code> —{' '}
-                                            <a href="https://platform.halesis.com/settings/organization/api-keys" target="_blank" rel="noreferrer" className="text-primary hover:underline">generate one</a>
+                                            <a href="https://app.halesis.com/organization/api-keys" target="_blank" rel="noreferrer" className="text-primary hover:underline">generate one</a>
                                         </p>
                                     </div>
 

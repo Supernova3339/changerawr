@@ -97,7 +97,7 @@ export async function GET(
 
         if (!queryResult.success) {
             return NextResponse.json(
-                { error: 'Invalid query parameters', details: queryResult.error.errors },
+                { error: 'Invalid query parameters', details: queryResult.error.issues },
                 { status: 400 }
             );
         }

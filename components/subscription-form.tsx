@@ -68,7 +68,7 @@ export default function SubscriptionForm({
         return null;
     };
 
-    const form = useForm<SubscriptionFormValues>({
+    const form = useForm({
         resolver: zodResolver(formSchema),
         defaultValues: {
             email: '',

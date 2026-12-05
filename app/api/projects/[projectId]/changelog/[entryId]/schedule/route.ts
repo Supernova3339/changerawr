@@ -298,7 +298,7 @@ export async function POST(
             return NextResponse.json(
                 {
                     error: 'Validation failed',
-                    details: error.errors.map((err) => ({
+                    details: error.issues.map((err) => ({
                         message: err.message,
                         path: err.path.join('.'),
                     })),

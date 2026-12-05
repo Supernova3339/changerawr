@@ -275,7 +275,7 @@ export default function LoginPage() {
             setStep('password')
         } catch (err: unknown) {
             setError('Unable to find your account')
-            console.log(err)
+            console.error('Failed to look up account:', err)
         }
     }
 
@@ -443,7 +443,7 @@ export default function LoginPage() {
             const {options, challenge} = await optionsResponse.json()
 
             // Start WebAuthn authentication
-            const authenticationResponse = await startAuthentication(options)
+            const authenticationResponse = await startAuthentication({optionsJSON: options})
 
             // Verify with server
             const verifyResponse = await fetch('/api/auth/passkeys/authenticate/verify', {

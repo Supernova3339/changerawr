@@ -119,7 +119,7 @@ export async function POST(request: Request): Promise<NextResponse<SubscribeResp
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { error: 'Validation failed', details: error.errors },
+                { error: 'Validation failed', details: error.issues },
                 { status: 400 }
             );
         }

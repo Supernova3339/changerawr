@@ -140,7 +140,7 @@ export async function PATCH(
         return Response.json(updated)
     } catch (error) {
         if (error instanceof z.ZodError) {
-            return Response.json({ error: 'Invalid fields', details: error.errors }, { status: 400 })
+            return Response.json({ error: 'Invalid fields', details: error.issues }, { status: 400 })
         }
         console.error('Failed to update project:', error)
         return Response.json({ error: 'Failed to update project' }, { status: 500 })

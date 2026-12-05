@@ -123,7 +123,7 @@ export default function TwoFactorPage() {
             const { options, challenge } = await optionsResponse.json()
 
             // Start WebAuthn authentication
-            const authenticationResponse = await startAuthentication(options)
+            const authenticationResponse = await startAuthentication({optionsJSON: options})
 
             // Verify with server
             const verifyResponse = await fetch('/api/auth/login/second-factor', {

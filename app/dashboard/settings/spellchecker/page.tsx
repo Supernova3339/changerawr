@@ -76,7 +76,7 @@ export default function SpellcheckerSettingsPage() {
   const [languagesLoading, setLanguagesLoading] = useState(true);
   const [status, setStatus] = useState<SpellcheckerStatus | null>(null);
 
-  const form = useForm<FormValues>({
+  const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
       languageToolLanguage: null,

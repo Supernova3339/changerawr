@@ -158,7 +158,7 @@ export class EasypanelApiClient {
      */
     async testConnection(): Promise<{ success: boolean; error?: string }> {
         try {
-            const response = await this.makeRequest<typeof ClientsListResponseSchema._type>(
+            const response = await this.makeRequest<z.infer<typeof ClientsListResponseSchema>>(
                 '/api/clients'
             );
 
@@ -197,7 +197,7 @@ export class EasypanelApiClient {
      * List all OAuth clients
      */
     async listClients(): Promise<EasypanelClient[]> {
-        const response = await this.makeRequest<typeof ClientsListResponseSchema._type>(
+        const response = await this.makeRequest<z.infer<typeof ClientsListResponseSchema>>(
             '/api/clients'
         );
 
@@ -218,7 +218,7 @@ export class EasypanelApiClient {
      * Create a new OAuth client
      */
     async createClient(clientData: CreateClientRequest): Promise<EasypanelClient> {
-        const response = await this.makeRequest<typeof ClientResponseSchema._type>(
+        const response = await this.makeRequest<z.infer<typeof ClientResponseSchema>>(
             '/api/clients',
             {
                 method: 'POST',
@@ -258,7 +258,7 @@ export class EasypanelApiClient {
      * Get a specific client by ID
      */
     async getClient(clientId: string): Promise<EasypanelClient> {
-        const response = await this.makeRequest<typeof ClientResponseSchema._type>(
+        const response = await this.makeRequest<z.infer<typeof ClientResponseSchema>>(
             `/api/clients/${clientId}`
         );
 
@@ -279,7 +279,7 @@ export class EasypanelApiClient {
      * Update an existing client
      */
     async updateClient(clientId: string, updates: UpdateClientRequest): Promise<EasypanelClient> {
-        const response = await this.makeRequest<typeof ClientResponseSchema._type>(
+        const response = await this.makeRequest<z.infer<typeof ClientResponseSchema>>(
             `/api/clients/${clientId}`,
             {
                 method: 'PUT',

@@ -183,7 +183,7 @@ export async function GET(
                 {
                     success: false,
                     error: 'Invalid parameters',
-                    details: error.errors
+                    details: error.issues
                 },
                 {status: 400}
             );

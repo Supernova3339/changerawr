@@ -132,7 +132,7 @@ export async function POST(request: Request) {
         return Response.json(project, { status: 201 })
     } catch (error) {
         if (error instanceof z.ZodError) {
-            return Response.json({ error: error.errors[0].message }, { status: 400 })
+            return Response.json({ error: error.issues[0].message }, { status: 400 })
         }
 
         console.error('Failed to create project:', error)

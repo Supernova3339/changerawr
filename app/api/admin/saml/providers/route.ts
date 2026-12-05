@@ -19,7 +19,7 @@ const providerSchema = z.object({
     isDefault: z.boolean().default(false),
     allowedEmailDomains: z.array(z.string()).default([]),
     blockExistingUsers: z.boolean().default(false),
-    requiredClaims: z.record(z.string()).optional().nullable(),
+    requiredClaims: z.record(z.string(), z.string()).optional().nullable(),
 });
 
 export async function GET(request: Request) {
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     } catch (error) {
         console.error('Failed to create SAML provider:', error);
         if (error instanceof z.ZodError) {
-            return NextResponse.json({ error: 'Validation failed', details: error.errors }, { status: 400 });
+            return NextResponse.json({ error: 'Validation failed', details: error.issues }, { status: 400 });
         }
         return NextResponse.json({ error: 'Failed to create SAML provider' }, { status: 500 });
     }

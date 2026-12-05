@@ -8,6 +8,7 @@ import { nanoid } from 'nanoid';
 import ApprovalNotificationEmail from "@/emails/approval-notification";
 import RejectionNotificationEmail from "@/emails/rejection-notification";
 import ChangesRequestedNotificationEmail from "@/emails/changes-requested-notification";
+import { getSystemMailer, renderEmail, sendSystemEmail } from '@/lib/services/email/transport';
 
 export interface SendEmailParams {
     projectId: string;
@@ -98,6 +99,22 @@ export async function sendChangelogEmail(params: SendEmailParams): Promise<Email
         }
 
         const { emailConfig } = project;
+
+        // Fall back to the project's own verified custom domain when the caller
+        // didn't supply one explicitly. The email send route infers a domain from
+        // the request's Host header, which only works for interactively-triggered
+        // sends - anything else (future automated sends, retries, etc.) would
+        // otherwise silently drop back to the default app URL even though the
+        // project has a verified custom domain configured for exactly this purpose.
+        let resolvedCustomDomain = customDomain;
+        if (!resolvedCustomDomain) {
+            const verifiedDomain = await db.customDomain.findFirst({
+                where: { projectId, verified: true },
+                orderBy: { verifiedAt: 'desc' },
+                select: { domain: true }
+            });
+            resolvedCustomDomain = verifiedDomain?.domain;
+        }
 
         // Make sure there are entries to send
         if (!project.changelog || !project.changelog.entries.length) {
@@ -231,8 +248,8 @@ export async function sendChangelogEmail(params: SendEmailParams): Promise<Email
         });
 
         // Get the app URL from environment
-        const baseUrl = customDomain
-            ? `https://${customDomain}`
+        const baseUrl = resolvedCustomDomain
+            ? `https://${resolvedCustomDomain}`
             : process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
         // Process each email individually with custom unsubscribe link
@@ -241,7 +258,7 @@ export async function sendChangelogEmail(params: SendEmailParams): Promise<Email
 
             // Determine which domain to use for unsubscribe
             let unsubscribeBaseUrl = baseUrl;
-            if (!customDomain && subscriber?.subscriptions?.[0]?.customDomain) {
+            if (!resolvedCustomDomain && subscriber?.subscriptions?.[0]?.customDomain) {
                 unsubscribeBaseUrl = `https://${subscriber.subscriptions[0].customDomain}`;
             }
 
@@ -250,8 +267,8 @@ export async function sendChangelogEmail(params: SendEmailParams): Promise<Email
                 : `${unsubscribeBaseUrl}/unsubscribe?email=${encodeURIComponent(email)}&projectId=${projectId}`;
 
             // Generate the changelog URL based on domain
-            const changelogUrl = customDomain
-                ? `https://${customDomain}`
+            const changelogUrl = resolvedCustomDomain
+                ? `https://${resolvedCustomDomain}`
                 : subscriber?.subscriptions?.[0]?.customDomain
                     ? `https://${subscriber.subscriptions[0].customDomain}`
                     : `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/projects/${projectId}`;
@@ -264,7 +281,7 @@ export async function sendChangelogEmail(params: SendEmailParams): Promise<Email
                 unsubscribeUrl,
                 recipientName: subscriber?.name || undefined,
                 recipientEmail: email,
-                customDomain: customDomain || subscriber?.subscriptions?.[0]?.customDomain || undefined,
+                customDomain: resolvedCustomDomain || subscriber?.subscriptions?.[0]?.customDomain || undefined,
                 changelogUrl
             });
 
@@ -347,32 +364,11 @@ export async function sendNotificationEmail({
         }
 
         // Get system email settings
-        const systemConfig = await db.systemConfig.findFirst({
-            where: { id: 1 }
-        });
-
-        if (!systemConfig || !systemConfig.systemEmail || !systemConfig.smtpHost) {
+        const mailer = await getSystemMailer();
+        if (!mailer) {
             console.error('System email not configured for notifications');
             return false;
         }
-
-        // Set up transport
-        const transporterOptions: SMTPTransport.Options = {
-            host: systemConfig.smtpHost,
-            port: systemConfig.smtpPort || 587,
-            secure: !!systemConfig.smtpSecure,
-            auth: systemConfig.smtpUser && systemConfig.smtpPassword
-                ? {
-                    user: systemConfig.smtpUser,
-                    pass: systemConfig.smtpPassword,
-                }
-                : undefined,
-            tls: {
-                rejectUnauthorized: !!systemConfig.smtpSecure,
-            },
-        };
-
-        const transporter = createTransport(transporterOptions);
 
         // Choose the right email template
         const emailProps = {
@@ -408,25 +404,15 @@ export async function sendNotificationEmail({
             subject = `Request Not Approved for ${request.projectName}`;
         }
 
-        // Render the email
-        const html = isValidElement(emailComponent)
-            ? await render(emailComponent, { pretty: true })
-            : '';
-
-        const text = isValidElement(emailComponent)
-            ? await render(emailComponent, { plainText: true })
-            : '';
-
-        // Send the email
-        const mailOptions: SendMailOptions = {
-            from: `"Changerawr Notifications" <${systemConfig.systemEmail}>`,
+        // Render and send the email
+        const {html, text} = await renderEmail(emailComponent);
+        const result = await sendSystemEmail(mailer, {
+            fromName: 'Changerawr Notifications',
             to: user.email,
             subject,
             html,
             text,
-        };
-
-        const result = await transporter.sendMail(mailOptions);
+        });
 
         // Log the notification
         await db.auditLog.create({

@@ -18,7 +18,7 @@ const providerSchema = z.object({
     isDefault: z.boolean().default(false),
     allowedEmailDomains: z.array(z.string()).default([]),
     blockExistingUsers: z.boolean().default(false),
-    requiredClaims: z.record(z.string()).optional().nullable(),
+    requiredClaims: z.record(z.string(), z.string()).optional().nullable(),
 });
 
 /**
@@ -231,7 +231,7 @@ export async function POST(request: Request) {
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                { error: 'Validation failed', details: error.errors },
+                { error: 'Validation failed', details: error.issues },
                 { status: 400 }
             );
         }

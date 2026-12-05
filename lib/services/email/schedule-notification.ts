@@ -1,9 +1,6 @@
-import {isValidElement} from 'react';
-import {render} from '@react-email/render';
-import {createTransport, SendMailOptions} from 'nodemailer';
 import {db} from '@/lib/db';
 import SchedulePublishedEmail from '@/emails/schedule-published';
-import SMTPTransport from "nodemailer/lib/smtp-transport";
+import {getSystemMailer, renderEmail, sendSystemEmail} from '@/lib/services/email/transport';
 
 interface SendScheduleNotificationParams {
     userId: string;
@@ -62,32 +59,11 @@ export async function sendSchedulePublishedNotification({
         }
 
         // Get system email configuration
-        const systemConfig = await db.systemConfig.findFirst({
-            where: {id: 1}
-        });
-
-        if (!systemConfig || !systemConfig.systemEmail || !systemConfig.smtpHost) {
+        const mailer = await getSystemMailer();
+        if (!mailer) {
             console.error('System email not configured for schedule notifications');
             return false;
         }
-
-        // Set up email transporter
-        const transporterOptions: SMTPTransport.Options = {
-            host: systemConfig.smtpHost,
-            port: systemConfig.smtpPort || 587,
-            secure: !!systemConfig.smtpSecure,
-            auth: systemConfig.smtpUser && systemConfig.smtpPassword
-                ? {
-                    user: systemConfig.smtpUser,
-                    pass: systemConfig.smtpPassword,
-                }
-                : undefined,
-            tls: {
-                rejectUnauthorized: !!systemConfig.smtpSecure,
-            },
-        };
-
-        const transporter = createTransport(transporterOptions);
 
         // Prepare email content
         const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
@@ -96,7 +72,7 @@ export async function sendSchedulePublishedNotification({
             : undefined;
 
         // Resolve timezone: user preference > system default > UTC
-        const effectiveTimezone = (user.settings?.timezone) || systemConfig.timezone || 'UTC';
+        const effectiveTimezone = (user.settings?.timezone) || mailer.config.timezone || 'UTC';
 
         const emailProps = {
             recipientName: user.name || undefined,
@@ -111,14 +87,7 @@ export async function sendSchedulePublishedNotification({
 
         // Render the email template
         const emailComponent = SchedulePublishedEmail(emailProps);
-
-        const html = isValidElement(emailComponent)
-            ? await render(emailComponent, {pretty: true})
-            : '';
-
-        const text = isValidElement(emailComponent)
-            ? await render(emailComponent, {plainText: true})
-            : '';
+        const {html, text} = await renderEmail(emailComponent);
 
         if (!html) {
             console.error('Failed to render schedule notification email template');
@@ -128,15 +97,12 @@ export async function sendSchedulePublishedNotification({
         // Send the email
         const subject = `🎉 Your scheduled entry "${entry.title}" is now live!`;
 
-        const mailOptions: SendMailOptions = {
-            from: `"Changerawr" <${systemConfig.systemEmail}>`,
+        const result = await sendSystemEmail(mailer, {
             to: user.email,
             subject,
             html,
             text,
-        };
-
-        const result = await transporter.sendMail(mailOptions);
+        });
 
         // Log the notification in audit log
         await db.auditLog.create({

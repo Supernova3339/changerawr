@@ -126,7 +126,7 @@ export async function POST(
 
         if (error instanceof z.ZodError) {
             return NextResponse.json(
-                {error: 'Validation failed', details: error.errors},
+                {error: 'Validation failed', details: error.issues},
                 {status: 400}
             );
         }

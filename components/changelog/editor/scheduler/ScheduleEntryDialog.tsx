@@ -95,7 +95,7 @@ export const ScheduleEntryDialog: React.FC<ScheduleEntryDialogProps> = ({
              (r.status === 'PENDING' || r.status === 'CHANGES_REQUESTED_PENDING')
     );
 
-    const form = useForm<ScheduleFormData>({
+    const form = useForm({
         resolver: zodResolver(scheduleSchema),
         defaultValues: {
             scheduledAt: scheduledAt ? new Date(scheduledAt) : addHours(new Date(), 1),

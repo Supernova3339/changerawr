@@ -150,7 +150,7 @@ export default function SlackIntegrationPage() {
         enabled: !!integration, // Only fetch if integration is connected
     });
 
-    const form = useForm<FormValues>({
+    const form = useForm({
         resolver: zodResolver(formSchema),
         defaultValues: {
             channelId: integration?.channelId || '',

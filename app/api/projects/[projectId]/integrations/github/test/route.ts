@@ -112,7 +112,7 @@ export async function POST(
                 {
                     success: false,
                     error: 'Validation failed',
-                    details: error.errors.map(e => `${e.path.join('.')}: ${e.message}`)
+                    details: error.issues.map(e => `${e.path.join('.')}: ${e.message}`)
                 },
                 {status: 400}
             );

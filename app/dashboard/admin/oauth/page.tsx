@@ -393,7 +393,7 @@ export default function OAuthProvidersPage() {
     });
 
     // Create provider form
-    const createForm = useForm<ProviderFormValues>({
+    const createForm = useForm({
         resolver: zodResolver(providerFormSchema),
         defaultValues: {
             name: '',
@@ -412,7 +412,7 @@ export default function OAuthProvidersPage() {
     });
 
     // Edit provider form
-    const editForm = useForm<EditProviderFormValues>({
+    const editForm = useForm({
         resolver: zodResolver(editProviderFormSchema),
         defaultValues: {
             name: '',
@@ -681,7 +681,7 @@ export default function OAuthProvidersPage() {
         }
     });
 
-    const samlCreateForm = useForm<SAMLProviderFormValues>({
+    const samlCreateForm = useForm({
         resolver: zodResolver(samlProviderSchema),
         defaultValues: {
             name: '',
@@ -697,7 +697,7 @@ export default function OAuthProvidersPage() {
         }
     });
 
-    const samlEditForm = useForm<SAMLProviderFormValues>({
+    const samlEditForm = useForm({
         resolver: zodResolver(samlProviderSchema),
         defaultValues: {
             name: '',

@@ -283,7 +283,7 @@ export async function POST(request: Request) {
                     user.id,
                     user.id, // Using admin's own ID to avoid foreign key issues
                     {
-                        errors: error.errors
+                        errors: error.issues
                     }
                 );
             } catch (auditLogError) {
@@ -291,7 +291,7 @@ export async function POST(request: Request) {
             }
 
             return new NextResponse(
-                JSON.stringify({ error: 'Invalid request data', details: error.errors }),
+                JSON.stringify({ error: 'Invalid request data', details: error.issues }),
                 { status: 400 }
             );
         }

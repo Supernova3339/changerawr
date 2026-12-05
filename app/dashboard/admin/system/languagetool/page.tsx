@@ -65,7 +65,7 @@ export default function LanguageToolSettingsPage() {
     const [languages, setLanguages] = useState<Language[]>([]);
     const [languagesLoading, setLanguagesLoading] = useState(false);
 
-    const form = useForm<FormValues>({
+    const form = useForm({
         resolver: zodResolver(schema),
         defaultValues: {
             languageToolEnabled: false,

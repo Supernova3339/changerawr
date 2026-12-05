@@ -170,7 +170,21 @@ export async function DELETE(
             // Continue execution even if audit log creation fails
         }
 
-        // Instead of deleting, mark the invitation as used
+        // An expired invitation can't be "used" to register anymore, so there's
+        // nothing left to revoke - remove it outright so it stops cluttering the
+        // Pending Invitations list. An active invitation is still redeemable, so
+        // we only mark it used rather than deleting it, preserving the audit trail.
+        if (isExpired) {
+            await db.invitationLink.delete({
+                where: { id: awaitedParams.id }
+            });
+
+            return NextResponse.json({
+                message: 'Expired invitation removed successfully',
+                invitation: existingInvitation
+            });
+        }
+
         const updatedInvitation = await db.invitationLink.update({
             where: { id: awaitedParams.id },
             data: {
