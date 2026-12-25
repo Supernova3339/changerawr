@@ -42,7 +42,7 @@ If you don't know what a changelog is, check out [betterauth](https://www.better
 - **🌐 Custom Domains** - Link a custom domain to your changelog ( you can give it an SSL certificate, too!** )
 
 <sup><sub>* Sharing extensions is really easy! Just follow our [example repository](https://github.com/changerawr/extension-store) to get started! If you have any questions, send us an e-mail! We're more than happy to help you!</sub></sup> \
-<sup><sub>** SSL Certificates require having the [nginx-sidecar](https://github.com/Changerawr/nginx-agent) setup and configured correctly. - We reccomend following our [setup guide](https://github.com/Changerawr/nginx-agent/blob/master/chragent.conf.example) for the best possible results.</sub></sup>
+<sup><sub>** SSL Certificates require having the [nginx-sidecar](https://github.com/Changerawr/nginx-agent) setup and configured correctly. - We recommend following our [setup guide](https://github.com/Changerawr/nginx-agent/blob/master/chragent.conf.example) for the best possible results.</sub></sup>
 
 ## 📸 A peek inside
 
